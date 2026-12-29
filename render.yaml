@@ -1,0 +1,22 @@
+services:
+  - type: web
+    name: camdo-hoanglong
+    runtime: docker
+    plan: free
+    autoDeploy: true
+    healthCheckPath: /robots.txt
+    envVars:
+      - key: SECRET_KEY
+        generateValue: true
+      - key: DEBUG
+        value: "False"
+      - key: USE_HTTPS
+        value: "True"
+      - key: AUTO_SEED_DATA
+        value: "true"
+      - key: GEMINI_MODEL
+        value: "gemini-3.5-flash-lite"
+      - key: GEMINI_API_KEY
+        sync: false
+      - key: PAWNSHOP_LIQUIDATION_OVERDUE_DAYS
+        value: "7"

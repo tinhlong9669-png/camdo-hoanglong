@@ -1,0 +1,50 @@
+{% extends 'base.html' %}
+{% block title %}Tài sản{% endblock %}
+{% block page_title %}Danh sách tài sản cầm cố{% endblock %}
+
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-3 flex-wrap gap-2">
+  <form class="d-flex gap-2" method="get">
+    <input type="text" name="q" value="{{ q }}" class="form-control" placeholder="Tìm tên tài sản, chủ sở hữu...">
+    <select name="trang_thai" class="form-select">
+      <option value="">-- Tất cả trạng thái --</option>
+      {% for val, label in trang_thai_choices %}
+      <option value="{{ val }}" {% if trang_thai == val %}selected{% endif %}>{{ label }}</option>
+      {% endfor %}
+    </select>
+    <button class="btn btn-outline-primary">Lọc</button>
+  </form>
+  <a href="{% url 'pawn:tai_san_create' %}" class="btn btn-primary"><i class="bi bi-plus-lg me-1"></i>Thêm tài sản</a>
+</div>
+
+<div class="card card-clean">
+  <div class="table-responsive">
+    <table class="table table-hover align-middle mb-0">
+      <thead class="table-light">
+        <tr>
+          <th>Tên tài sản</th>
+          <th>Loại</th>
+          <th>Chủ sở hữu</th>
+          <th>Trạng thái</th>
+          <th class="text-end">Thao tác</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for item in items %}
+        <tr>
+          <td class="fw-semibold">{{ item.ten_tai_san }}</td>
+          <td>{{ item.loai_tai_san.ten_loai }}</td>
+          <td>{{ item.chu_so_huu.ho_ten }}</td>
+          <td><span class="badge bg-secondary">{{ item.get_trang_thai_display }}</span></td>
+          <td class="text-end">
+            <a href="{% url 'pawn:tai_san_edit' item.pk %}" class="btn btn-sm btn-outline-primary">Sửa</a>
+          </td>
+        </tr>
+        {% empty %}
+        <tr><td colspan="5" class="text-center text-muted py-4">Chưa có tài sản nào.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endblock %}

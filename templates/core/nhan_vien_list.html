@@ -1,0 +1,55 @@
+{% extends 'base.html' %}
+{% block title %}Quản lý nhân viên{% endblock %}
+{% block page_title %}Quản lý nhân viên{% endblock %}
+
+{% block content %}
+<div class="d-flex justify-content-end mb-3">
+  <a href="{% url 'core:nhan_vien_create' %}" class="btn btn-primary"><i class="bi bi-person-plus me-1"></i>Thêm nhân viên</a>
+</div>
+
+<div class="card card-clean">
+  <div class="table-responsive">
+    <table class="table table-hover align-middle mb-0">
+      <thead class="table-light">
+        <tr>
+          <th>Họ tên</th>
+          <th>Tên đăng nhập</th>
+          <th>SĐT</th>
+          <th>Chức vụ</th>
+          <th>Vai trò</th>
+          <th>Trạng thái</th>
+          <th class="text-end">Thao tác</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for nv in nhan_viens %}
+        <tr>
+          <td class="fw-semibold">{{ nv.ho_ten }}</td>
+          <td>{{ nv.user.username }}</td>
+          <td>{{ nv.so_dien_thoai|default:"-" }}</td>
+          <td>{{ nv.chuc_vu }}</td>
+          <td>
+            {% if nv.is_quan_ly %}<span class="badge bg-warning text-dark">Quản lý</span>
+            {% else %}<span class="badge bg-info text-dark">Nhân viên</span>{% endif %}
+          </td>
+          <td>
+            {% if nv.trang_thai == 'HoatDong' %}<span class="badge bg-success">Hoạt động</span>
+            {% else %}<span class="badge bg-danger">Đã khóa</span>{% endif %}
+          </td>
+          <td class="text-end">
+            <a href="{% url 'core:nhan_vien_edit' nv.pk %}" class="btn btn-sm btn-outline-primary">Sửa</a>
+            <a href="{% url 'core:nhan_vien_reset_password' nv.pk %}" class="btn btn-sm btn-outline-secondary">Đặt lại MK</a>
+            <form method="post" action="{% url 'core:nhan_vien_toggle_lock' nv.pk %}" class="d-inline">
+              {% csrf_token %}
+              <button type="submit" class="btn btn-sm btn-outline-{% if nv.trang_thai == 'HoatDong' %}danger{% else %}success{% endif %}">
+                {% if nv.trang_thai == 'HoatDong' %}Khóa{% else %}Mở khóa{% endif %}
+              </button>
+            </form>
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endblock %}

@@ -1,0 +1,74 @@
+from decimal import Decimal
+
+from django.contrib.auth.models import Group, User
+from django.test import TestCase, override_settings
+from django.utils import timezone
+
+from core.models import NhanVien
+from pawn.models import GoiLai, KhachHang, LoaiTaiSan, TaiSan
+from pawn.services import lap_hop_dong_cam
+from support.ai_service import kiem_tra_xac_minh_hop_dong, process_customer_message
+from support.models import CauHoiThuongGap, HoiThoai
+
+
+@override_settings(GEMINI_API_KEY='')
+class SupportAITests(TestCase):
+    def setUp(self):
+        grp_nv, _ = Group.objects.get_or_create(name='NhanVien')
+        u = User.objects.create_user(username='nv_ai', password='Password@123')
+        u.groups.add(grp_nv)
+        nv = NhanVien.objects.create(user=u, ho_ten='NV AI')
+        loai = LoaiTaiSan.objects.create(ten_loai='Điện thoại', ty_le_cho_vay=Decimal('75.00'))
+        goi = GoiLai.objects.create(ten_goi='Chuẩn', lai_suat_thang=Decimal('1.50'), ky_han_ngay=30)
+        kh = KhachHang.objects.create(
+            ho_ten='Khách Test',
+            cccd='079095008888',
+            so_dien_thoai='0911223344',
+            dia_chi='HCM',
+        )
+        ts = TaiSan.objects.create(
+            ten_tai_san='iPhone 15',
+            loai_tai_san=loai,
+            chu_so_huu=kh,
+            trang_thai=TaiSan.TrangThai.DA_TRA,
+        )
+        self.hd = lap_hop_dong_cam(
+            khach_hang=kh,
+            nhan_vien=nv,
+            goi_lai=goi,
+            so_tien_vay=Decimal('10000000'),
+            ngay_cam=timezone.localdate(),
+            items=[{'tai_san': ts, 'gia_dinh_gia': Decimal('20000000')}],
+        )
+        CauHoiThuongGap.objects.create(
+            cau_hoi='Lãi suất bao nhiêu?',
+            tu_khoa='lai suat, bao nhieu',
+            cau_tra_loi='Lãi suất tối đa 1.64%/tháng.',
+            hien_thi=True,
+        )
+        self.ht = HoiThoai.objects.create(ma_phien='test-session-1')
+
+    def test_fallback_faq_va_luu_lich_su(self):
+        res = process_customer_message(self.ht, 'Lãi suất hiện tại bao nhiêu?')
+        self.assertIn('1.64%', res['reply'])
+        self.assertEqual(self.ht.tin_nhans.count(), 2)
+
+    def test_xac_minh_hop_dong_va_gioi_han_3_lan(self):
+        ok, msg = kiem_tra_xac_minh_hop_dong(self.ht, self.hd.ma_hop_dong, '0911223344', '8888')
+        self.assertTrue(ok)
+        self.assertIn(self.hd.ma_hop_dong, msg)
+
+        for _ in range(3):
+            ok_fail, _ = kiem_tra_xac_minh_hop_dong(self.ht, self.hd.ma_hop_dong, '0911223344', '0000')
+            self.assertFalse(ok_fail)
+
+        ok_locked, lock_msg = kiem_tra_xac_minh_hop_dong(self.ht, self.hd.ma_hop_dong, '0911223344', '8888')
+        self.assertFalse(ok_locked)
+        self.assertIn('quá 3 lần', lock_msg)
+
+    def test_fallback_uoc_tinh_khoan_vay_va_tu_viet_tat(self):
+        res1 = process_customer_message(self.ht, 'đt 15 pro max cầm được nhiêu')
+        self.assertIn('75.00%', res1['reply'])
+
+        res2 = process_customer_message(self.ht, 'điện thoại giá 20 triệu cầm được bao nhiêu')
+        self.assertIn('15,000,000', res2['reply'])

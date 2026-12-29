@@ -1,0 +1,47 @@
+{% extends 'base.html' %}
+{% load vnd_extras %}
+{% block title %}Khách hàng: {{ kh.ho_ten }}{% endblock %}
+{% block page_title %}Hồ sơ khách hàng: {{ kh.ho_ten }}{% endblock %}
+
+{% block content %}
+<div class="card card-clean p-3 mb-4">
+  <div class="row">
+    <div class="col-md-3"><strong>Họ tên:</strong> {{ kh.ho_ten }}</div>
+    <div class="col-md-3"><strong>CCCD:</strong> {{ kh.cccd }}</div>
+    <div class="col-md-3"><strong>SĐT:</strong> {{ kh.so_dien_thoai }}</div>
+    <div class="col-md-3"><strong>Địa chỉ:</strong> {{ kh.dia_chi }}</div>
+  </div>
+</div>
+
+<div class="card card-clean mb-4">
+  <div class="card-header bg-white fw-bold">Lịch sử hợp đồng cầm đồ</div>
+  <div class="table-responsive">
+    <table class="table table-hover mb-0">
+      <thead class="table-light">
+        <tr>
+          <th>Mã HĐ</th>
+          <th>Số tiền vay</th>
+          <th>Ngày cầm</th>
+          <th>Đến hạn</th>
+          <th>Trạng thái</th>
+          <th></th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for hd in hop_dongs %}
+        <tr>
+          <td class="fw-semibold">{{ hd.ma_hop_dong }}</td>
+          <td>{{ hd.so_tien_vay|vnd }} đ</td>
+          <td>{{ hd.ngay_cam|date:"d/m/Y" }}</td>
+          <td>{{ hd.ngay_den_han|date:"d/m/Y" }}</td>
+          <td>{{ hd.get_trang_thai_display }}</td>
+          <td class="text-end"><a href="{% url 'pawn:hop_dong_detail' hd.pk %}" class="btn btn-sm btn-outline-primary">Chi tiết</a></td>
+        </tr>
+        {% empty %}
+        <tr><td colspan="6" class="text-center text-muted py-3">Chưa có hợp đồng nào.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endblock %}

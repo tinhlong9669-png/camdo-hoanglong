@@ -1,0 +1,87 @@
+{% extends 'base.html' %}
+{% load vnd_extras %}
+{% block title %}Báo cáo doanh thu{% endblock %}
+{% block page_title %}Báo cáo doanh thu{% endblock %}
+
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-3">
+  <div class="btn-group">
+    <a href="?mode=month" class="btn btn-{% if mode == 'month' %}primary{% else %}outline-primary{% endif %}">Theo tháng</a>
+    <a href="?mode=day" class="btn btn-{% if mode == 'day' %}primary{% else %}outline-primary{% endif %}">30 ngày gần nhất</a>
+  </div>
+  <a href="{% url 'core:xuat_bao_cao_excel' %}" class="btn btn-success">
+    <i class="bi bi-file-earmark-excel me-1"></i>Xuất Excel
+  </a>
+</div>
+
+<div class="row g-3 mb-4">
+  <div class="col-md-4">
+    <div class="card stat-card p-3">
+      <div class="text-muted small">Tổng thu tiền lãi</div>
+      <div class="fs-4 fw-bold text-primary">{{ tong_lai|vnd }} đ</div>
+    </div>
+  </div>
+  <div class="col-md-4">
+    <div class="card stat-card p-3">
+      <div class="text-muted small">Tổng phí dịch vụ</div>
+      <div class="fs-4 fw-bold text-info">{{ tong_phi|vnd }} đ</div>
+    </div>
+  </div>
+  <div class="col-md-4">
+    <div class="card stat-card p-3">
+      <div class="text-muted small">Tổng thu thanh lý</div>
+      <div class="fs-4 fw-bold text-warning">{{ tong_tl|vnd }} đ</div>
+    </div>
+  </div>
+</div>
+
+<div class="card card-clean p-3 mb-4">
+  <h6 class="fw-bold mb-3">Biểu đồ doanh thu (Tiền lãi & Thanh lý)</h6>
+  <canvas id="revenueChart" height="90"></canvas>
+</div>
+
+<div class="card card-clean">
+  <div class="table-responsive">
+    <table class="table table-hover mb-0">
+      <thead class="table-light">
+        <tr>
+          <th>Kỳ</th>
+          <th class="text-end">Tiền lãi</th>
+          <th class="text-end">Phí dịch vụ</th>
+          <th class="text-end">Thanh lý</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for r in rows %}
+        <tr>
+          <td>{{ r.label }}</td>
+          <td class="text-end">{{ r.lai|vnd }} đ</td>
+          <td class="text-end">{{ r.phi|vnd }} đ</td>
+          <td class="text-end">{{ r.thanh_ly|vnd }} đ</td>
+        </tr>
+        {% empty %}
+        <tr><td colspan="4" class="text-center text-muted py-3">Chưa có dữ liệu phát sinh.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.3/dist/chart.umd.min.js"></script>
+<script>
+const ctx = document.getElementById('revenueChart');
+new Chart(ctx, {
+  type: 'bar',
+  data: {
+    labels: {{ chart_labels|safe }},
+    datasets: [
+      { label: 'Tiền lãi (VNĐ)', data: {{ chart_lai|safe }}, backgroundColor: '#1e3a5f' },
+      { label: 'Thanh lý (VNĐ)', data: {{ chart_tl|safe }}, backgroundColor: '#d97706' }
+    ]
+  },
+  options: { responsive: true, scales: { y: { beginAtZero: true } } }
+});
+</script>
+{% endblock %}

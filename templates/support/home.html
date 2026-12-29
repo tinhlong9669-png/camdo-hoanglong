@@ -1,0 +1,604 @@
+{% load static %}
+<!doctype html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Cầm Đồ Hoàng Long | Minh Bạch Lãi Suất, Định Giá Nhanh &amp; Bảo Quản An Toàn</title>
+  <meta name="description" content="Cầm đồ Hoàng Long cung cấp dịch vụ cầm cố điện thoại, laptop, xe máy, vàng trang sức minh bạch lãi suất theo Điều 468 BLDS 2015, ước tính khoản vay trực tuyến và hỗ trợ AI CSKH 24/7.">
+  <meta name="robots" content="index, follow">
+  <link rel="canonical" href="{{ request.build_absolute_uri }}">
+
+  <!-- Open Graph / Social SEO -->
+  <meta property="og:type" content="website">
+  <meta property="og:locale" content="vi_VN">
+  <meta property="og:title" content="Cầm Đồ Hoàng Long - Giải Pháp Tài Chính Minh Bạch &amp; Uy Tín">
+  <meta property="og:description" content="Lãi suất cơ bản tối đa 1,60%/tháng (tuân thủ trần 20%/năm), phí dịch vụ tách riêng theo bậc ngày, định giá nhanh và niêm phong tài sản 100%.">
+  <meta property="og:url" content="{{ request.build_absolute_uri }}">
+  <meta property="og:image" content="{% static 'img/hero-hoang-long.jpg' %}">
+
+  <!-- Schema.org JSON-LD -->
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@type": "FinancialService",
+    "name": "Cầm Đồ Hoàng Long",
+    "description": "Dịch vụ cầm đồ minh bạch lãi suất theo Điều 468 Bộ luật Dân sự 2015.",
+    "url": "{{ request.build_absolute_uri }}",
+    "telephone": "0944006013",
+    "address": {
+      "@type": "PostalAddress",
+      "streetAddress": "02 Đường A2 KDC 91B",
+      "addressLocality": "Phường Ninh Kiều",
+      "addressRegion": "Cần Thơ",
+      "addressCountry": "VN"
+    },
+    "currenciesAccepted": "VND",
+    "openingHours": "Mo-Su 08:00-20:00"
+  }
+  </script>
+
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" rel="stylesheet">
+  <link href="{% static 'css/app.css' %}" rel="stylesheet">
+</head>
+<body class="customer-portal">
+
+<!-- Điều hướng chính -->
+<nav class="navbar navbar-expand-lg navbar-dark sticky-top shadow-sm" style="background-color: #1e3a5f;">
+  <div class="container">
+    <a class="navbar-brand fw-bold d-flex align-items-center" href="{% url 'support:home' %}">
+      <i class="bi bi-shield-lock-fill text-warning me-2"></i>Cầm Đồ Hoàng Long
+    </a>
+    <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#mainNav" aria-label="Mở menu điều hướng">
+      <span class="navbar-toggler-icon"></span>
+    </button>
+    <div class="collapse navbar-collapse pb-3 pb-lg-0" id="mainNav">
+      <ul class="navbar-nav me-auto mb-2 mb-lg-0 small fw-medium">
+        <li class="nav-item"><a class="nav-link" href="{% url 'support:gioi_thieu' %}">Giới thiệu</a></li>
+        <li class="nav-item"><a class="nav-link" href="#uoc-tinh">Ước tính vay</a></li>
+        <li class="nav-item"><a class="nav-link" href="#lai-suat">Lãi suất &amp; Phí</a></li>
+        <li class="nav-item"><a class="nav-link" href="#tai-san">Tài sản nhận cầm</a></li>
+        <li class="nav-item"><a class="nav-link" href="#quy-trinh">Quy trình</a></li>
+        <li class="nav-item"><a class="nav-link" href="#hoi-dap">Hỏi đáp</a></li>
+        <li class="nav-item"><a class="nav-link" href="#lien-he">Liên hệ</a></li>
+      </ul>
+      <div class="d-flex gap-2 align-items-center">
+        <button class="btn btn-warning btn-sm fw-semibold" onclick="toggleChat(true)">
+          <i class="bi bi-robot me-1"></i>Chat AI / Tra cứu HĐ
+        </button>
+        {% if request.user.is_authenticated %}
+          <a href="{% url 'core:dashboard' %}" class="btn btn-outline-light btn-sm">Vào trang quản trị</a>
+        {% endif %}
+      </div>
+    </div>
+  </div>
+</nav>
+
+<!-- Hero Banner -->
+<header class="hero-hl py-5 text-white">
+  <div class="container py-2">
+    <div class="row align-items-center g-4">
+      <div class="col-lg-7">
+        <span class="badge hero-badge rounded-pill px-3 py-2 mb-3">
+          <i class="bi bi-patch-check-fill me-1"></i>Tuân thủ Điều 468 Bộ luật Dân sự 2015
+        </span>
+        <h1 class="display-6 fw-bold mb-3">Cầm Đồ Hoàng Long — Minh Bạch Lãi Suất, Bảo Quản An Toàn</h1>
+        <p class="lead opacity-90 mb-4">
+          Lãi suất vay cơ bản tối đa <strong>1,60%/tháng</strong> (trần 20%/năm), phí quản lý &amp; thẩm định tách riêng theo từng bậc ngày thực tế. Niêm phong tài sản trước mặt khách hàng.
+        </p>
+        <div class="d-flex flex-wrap gap-2">
+          <a href="#uoc-tinh" class="btn btn-warning btn-lg fw-semibold">
+            <i class="bi bi-calculator me-2"></i>Ước tính khoản vay ngay
+          </a>
+          <button class="btn btn-outline-light btn-lg" onclick="toggleChat(true)">
+            <i class="bi bi-chat-dots me-2"></i>Hỏi Trợ lý AI 24/7
+          </button>
+        </div>
+        <div class="row g-2 mt-4 pt-2 border-top border-light border-opacity-25 small">
+          <div class="col-sm-4"><i class="bi bi-clock text-warning me-1"></i>Mở cửa: 08:00 – 20:00 (T2–CN)</div>
+          <div class="col-sm-4"><i class="bi bi-shield-check text-warning me-1"></i>Niêm phong có chữ ký khách</div>
+          <div class="col-sm-4"><i class="bi bi-qr-code text-warning me-1"></i>Hợp đồng có mã QR tra cứu</div>
+        </div>
+      </div>
+      <div class="col-lg-5 text-center">
+        <img src="{% static 'img/hero-hoang-long.jpg' %}" alt="Minh họa dịch vụ Cầm đồ Hoàng Long bảo quản tài sản an toàn" class="img-fluid rounded-4 shadow-lg" style="max-height: 340px; object-fit: cover;">
+      </div>
+    </div>
+  </div>
+</header>
+
+<main>
+  <!-- Thẻ hình ảnh các nhóm tài sản nhận cầm nổi bật -->
+  <section id="danh-muc-hinh" class="container my-5">
+    <div class="d-flex justify-content-between align-items-end mb-3 flex-wrap gap-2">
+      <div>
+        <h2 class="h4 fw-bold mb-1"><i class="bi bi-grid-fill text-warning me-2"></i>Danh mục tài sản nhận cầm cố</h2>
+        <p class="text-muted small mb-0">Định giá sát thị trường, giải ngân trong 15 phút, bảo quản nguyên trạng 100%.</p>
+      </div>
+      <a href="#uoc-tinh" class="btn btn-sm btn-outline-primary fw-semibold">Ước tính khoản vay ngay</a>
+    </div>
+    <div class="row g-3">
+      <div class="col-lg-3 col-sm-6">
+        <div class="asset-card h-100 d-flex flex-column">
+          <img src="{% static 'img/cat-phone.jpg' %}" alt="Cầm điện thoại và máy tính bảng tại Hoàng Long">
+          <div class="p-3 d-flex flex-column flex-fill">
+            <div class="d-flex justify-content-between align-items-center mb-1">
+              <h3 class="h6 fw-bold mb-0">Điện thoại / Tablet</h3>
+              <span class="badge bg-info text-dark">Đến 75%</span>
+            </div>
+            <p class="small text-muted mb-3">iPhone, Samsung, iPad nguyên bản, hỗ trợ giữ bảo mật dữ liệu.</p>
+            <a href="#uoc-tinh" class="btn btn-sm btn-outline-primary mt-auto" onclick="selectEstType('Điện thoại')">Ước tính ngay</a>
+          </div>
+        </div>
+      </div>
+      <div class="col-lg-3 col-sm-6">
+        <div class="asset-card h-100 d-flex flex-column">
+          <img src="{% static 'img/cat-laptop.jpg' %}" alt="Cầm laptop và MacBook tại Hoàng Long">
+          <div class="p-3 d-flex flex-column flex-fill">
+            <div class="d-flex justify-content-between align-items-center mb-1">
+              <h3 class="h6 fw-bold mb-0">Laptop / MacBook</h3>
+              <span class="badge bg-info text-dark">Đến 70%</span>
+            </div>
+            <p class="small text-muted mb-3">MacBook, Dell, ThinkPad, Asus Gaming... niêm phong ngay sau kiểm tra.</p>
+            <a href="#uoc-tinh" class="btn btn-sm btn-outline-primary mt-auto" onclick="selectEstType('Laptop')">Ước tính ngay</a>
+          </div>
+        </div>
+      </div>
+      <div class="col-lg-3 col-sm-6">
+        <div class="asset-card h-100 d-flex flex-column">
+          <img src="{% static 'img/cat-motorbike.jpg' %}" alt="Cầm xe máy chính chủ tại Hoàng Long">
+          <div class="p-3 d-flex flex-column flex-fill">
+            <div class="d-flex justify-content-between align-items-center mb-1">
+              <h3 class="h6 fw-bold mb-0">Xe máy</h3>
+              <span class="badge bg-info text-dark">Đến 80%</span>
+            </div>
+            <p class="small text-muted mb-3">Xe máy chính chủ kèm cavet gốc, kho bãi bảo vệ và camera 24/7.</p>
+            <a href="#uoc-tinh" class="btn btn-sm btn-outline-primary mt-auto" onclick="selectEstType('Xe máy')">Ước tính ngay</a>
+          </div>
+        </div>
+      </div>
+      <div class="col-lg-3 col-sm-6">
+        <div class="asset-card h-100 d-flex flex-column">
+          <img src="{% static 'img/cat-gold.jpg' %}" alt="Cầm vàng trang sức và đồng hồ tại Hoàng Long">
+          <div class="p-3 d-flex flex-column flex-fill">
+            <div class="d-flex justify-content-between align-items-center mb-1">
+              <h3 class="h6 fw-bold mb-0">Vàng / Trang sức</h3>
+              <span class="badge bg-warning text-dark">Đến 85%</span>
+            </div>
+            <p class="small text-muted mb-3">Vàng 9999, vàng 18K có hóa đơn, cân đo chính xác trước mặt khách.</p>
+            <a href="#uoc-tinh" class="btn btn-sm btn-outline-primary mt-auto" onclick="selectEstType('Vàng')">Ước tính ngay</a>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Công cụ ước tính khoản vay tương tác -->
+  <section id="uoc-tinh" class="container my-5">
+    <div class="card card-clean p-4 border border-primary border-opacity-10">
+      <div class="row align-items-center g-4">
+        <div class="col-lg-7">
+          <h2 class="h4 fw-bold mb-2"><i class="bi bi-calculator-fill text-primary me-2"></i>Công cụ ước tính khoản vay &amp; chi phí</h2>
+          <p class="text-muted small mb-3">Nhập giá trị ước tính của tài sản để xem ngay hạn mức cho vay tối đa và tổng lãi + phí dự kiến (giá định giá chính thức do nhân viên kiểm tra thực tế).</p>
+          <div class="row g-3">
+            <div class="col-md-4">
+              <label class="form-label small fw-semibold" for="estLoai">Loại tài sản</label>
+              <select id="estLoai" class="form-select" onchange="calcEstimate()">
+                {% for l in loai_tai_sans %}
+                <option value="{{ l.ty_le_cho_vay }}">{{ l.ten_loai }} ({{ l.ty_le_cho_vay }}%)</option>
+                {% endfor %}
+              </select>
+            </div>
+            <div class="col-md-4">
+              <label class="form-label small fw-semibold" for="estGia">Giá trị ước tính (VNĐ)</label>
+              <input type="text" inputmode="numeric" id="estGia" class="form-control" value="20.000.000" oninput="formatEstInput(this)">
+            </div>
+            <div class="col-md-4">
+              <label class="form-label small fw-semibold" for="estNgay">Thời gian dự kiến</label>
+              <select id="estNgay" class="form-select" onchange="calcEstimate()">
+                <option value="3">1 – 3 ngày</option>
+                <option value="7">4 – 7 ngày</option>
+                <option value="15">8 – 15 ngày</option>
+                <option value="23">16 – 23 ngày</option>
+                <option value="30" selected>24 – 30 ngày</option>
+              </select>
+            </div>
+          </div>
+        </div>
+        <div class="col-lg-5">
+          <div class="p-3 rounded-3 bg-light border">
+            <div class="d-flex justify-content-between mb-2 small">
+              <span class="text-muted">Hạn mức vay tối đa dự kiến:</span>
+              <strong id="estHanMuc" class="text-primary fs-5">0 đ</strong>
+            </div>
+            <div class="d-flex justify-content-between mb-2 small">
+              <span class="text-muted">Mức áp dụng (<span id="estMucLabel">4,0%/tháng</span>):</span>
+              <strong id="estTyLeNgay">4,0%</strong>
+            </div>
+            <div class="d-flex justify-content-between mb-2 small">
+              <span class="text-muted">Tổng lãi + phí dự kiến:</span>
+              <strong id="estTongPhi" class="text-warning-emphasis">0 đ</strong>
+            </div>
+            <hr class="my-2">
+            <div class="d-flex justify-content-between align-items-center">
+              <span class="small fw-semibold">Tổng tiền tất toán dự kiến:</span>
+              <strong id="estTatToan" class="text-success fs-5">0 đ</strong>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Bảng lãi suất & Tài sản nhận cầm -->
+  <section class="container my-5">
+    <div class="row g-4">
+      <div class="col-lg-6" id="lai-suat">
+        <div class="card card-clean p-4 h-100">
+          <h2 class="h5 fw-bold mb-2"><i class="bi bi-percent text-primary me-2"></i>Quy định mức lãi suất &amp; phí dịch vụ</h2>
+          <p class="small text-muted mb-3">
+            Lãi suất vay cơ bản tối đa <strong>1,60%/tháng</strong> (tuân thủ trần 20%/năm theo Điều 468 BLDS 2015).
+            Phí quản lý, trượt giá &amp; thẩm định được ghi tách riêng theo giá trị khoản vay và số ngày cầm thực tế:
+          </p>
+          <div class="table-responsive">
+            <table class="table table-sm table-bordered align-middle text-center mb-3">
+              <thead class="table-light">
+                <tr>
+                  <th>Số ngày cầm</th>
+                  <th>Từ 10 triệu trở lên<br><small class="text-primary fw-normal">(4,0%/tháng)</small></th>
+                  <th>Dưới 10 triệu<br><small class="text-danger fw-normal">(4,4%/tháng)</small></th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr><td class="fw-semibold">1 – 3 ngày</td><td><span class="badge bg-success">1,0%</span></td><td><span class="badge bg-success">1,1%</span></td></tr>
+                <tr><td class="fw-semibold">4 – 7 ngày</td><td><span class="badge bg-primary">1,5%</span></td><td><span class="badge bg-primary">1,65%</span></td></tr>
+                <tr><td class="fw-semibold">8 – 15 ngày</td><td><span class="badge bg-info text-dark">2,5%</span></td><td><span class="badge bg-info text-dark">2,75%</span></td></tr>
+                <tr><td class="fw-semibold">16 – 23 ngày</td><td><span class="badge bg-warning text-dark">3,5%</span></td><td><span class="badge bg-warning text-dark">3,85%</span></td></tr>
+                <tr><td class="fw-semibold">24 – 30 ngày</td><td><span class="badge bg-danger">4,0%</span></td><td><span class="badge bg-danger">4,4%</span></td></tr>
+              </tbody>
+            </table>
+          </div>
+          <div class="small text-muted">
+            <strong>Gói lãi áp dụng:</strong>
+            {% for g in goi_lais %}
+              <span class="badge bg-light text-dark border me-1 mb-1">{{ g.ten_goi }}</span>
+            {% endfor %}
+          </div>
+        </div>
+      </div>
+
+      <div class="col-lg-6" id="tai-san">
+        <div class="card card-clean p-4 h-100">
+          <h2 class="h5 fw-bold mb-2"><i class="bi bi-tags text-warning me-2"></i>Tài sản nhận cầm &amp; Tỷ lệ cho vay</h2>
+          <p class="small text-muted mb-3">Đa dạng tài sản có giá trị, bảo quản trong kho riêng có camera giám sát và niêm phong trực tiếp.</p>
+          <div class="table-responsive">
+            <table class="table table-sm align-middle mb-3">
+              <thead class="table-light">
+                <tr><th>Loại tài sản</th><th>Tỷ lệ cho vay tối đa</th><th>Mô tả</th></tr>
+              </thead>
+              <tbody>
+                {% for l in loai_tai_sans %}
+                <tr>
+                  <td class="fw-semibold">{{ l.ten_loai }}</td>
+                  <td><span class="badge bg-info text-dark">Lên đến {{ l.ty_le_cho_vay }}%</span></td>
+                  <td class="small text-muted">{{ l.mo_ta|default:"Kiểm tra trực tiếp" }}</td>
+                </tr>
+                {% endfor %}
+              </tbody>
+            </table>
+          </div>
+          <div class="alert alert-light border small mb-0">
+            <i class="bi bi-card-checklist text-primary me-1"></i>
+            <strong>Giấy tờ cần mang:</strong> CCCD gắn chip bản gốc còn hiệu lực và giấy tờ chứng minh sở hữu (nếu có).
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Quy trình 4 bước & Minh họa kho bảo quản an toàn -->
+  <section id="quy-trinh" class="container my-5">
+    <div class="vault-showcase p-4">
+      <div class="row align-items-center g-4">
+        <div class="col-lg-5 text-center">
+          <img src="{% static 'img/vault-security.jpg' %}" alt="Kho bảo quản niêm phong an toàn tại Cầm đồ Hoàng Long" class="img-fluid rounded-4 shadow-sm" style="max-height: 300px; object-fit: cover;">
+        </div>
+        <div class="col-lg-7">
+          <h2 class="h4 fw-bold mb-2"><i class="bi bi-shield-lock-fill text-primary me-2"></i>Quy trình cầm đồ minh bạch 4 bước</h2>
+          <p class="small text-muted mb-4">Mọi tài sản đều được niêm phong trước mặt khách hàng, có chữ ký xác nhận và bảo quản trong kho chuyên dụng có camera giám sát 24/7.</p>
+          <div class="row g-3">
+            <div class="col-sm-6">
+              <div class="d-flex align-items-start gap-2 bg-white p-3 rounded-3 border h-100">
+                <div class="step-circle flex-shrink-0">1</div>
+                <div>
+                  <h3 class="h6 fw-bold mb-1">Định giá minh bạch</h3>
+                  <p class="small text-muted mb-0">Ước tính trước qua web/AI hoặc kiểm tra trực tiếp tại quầy.</p>
+                </div>
+              </div>
+            </div>
+            <div class="col-sm-6">
+              <div class="d-flex align-items-start gap-2 bg-white p-3 rounded-3 border h-100">
+                <div class="step-circle flex-shrink-0">2</div>
+                <div>
+                  <h3 class="h6 fw-bold mb-1">Ký hợp đồng &amp; QR</h3>
+                  <p class="small text-muted mb-0">Ghi rõ lãi suất, phí tách riêng, in phiếu kèm mã QR tra cứu.</p>
+                </div>
+              </div>
+            </div>
+            <div class="col-sm-6">
+              <div class="d-flex align-items-start gap-2 bg-white p-3 rounded-3 border h-100">
+                <div class="step-circle flex-shrink-0">3</div>
+                <div>
+                  <h3 class="h6 fw-bold mb-1">Niêm phong tài sản</h3>
+                  <p class="small text-muted mb-0">Niêm phong có chữ ký xác nhận của khách trước khi lưu kho.</p>
+                </div>
+              </div>
+            </div>
+            <div class="col-sm-6">
+              <div class="d-flex align-items-start gap-2 bg-white p-3 rounded-3 border h-100">
+                <div class="step-circle flex-shrink-0">4</div>
+                <div>
+                  <h3 class="h6 fw-bold mb-1">Giải ngân &amp; Tất toán</h3>
+                  <p class="small text-muted mb-0">Nhận tiền mặt hoặc chuyển khoản; hỗ trợ VietQR khi đóng lãi/chuộc đồ.</p>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Câu hỏi thường gặp (Accordion) -->
+  <section id="hoi-dap" class="container my-5">
+    <div class="card card-clean p-4">
+      <h2 class="h5 fw-bold mb-3"><i class="bi bi-journal-check text-success me-2"></i>Thủ tục cầm đồ &amp; Câu hỏi thường gặp</h2>
+      <div class="accordion" id="faqAccordion">
+        {% for faq in faqs %}
+        <div class="accordion-item">
+          <h3 class="accordion-header">
+            <button class="accordion-button {% if not forloop.first %}collapsed{% endif %} fw-semibold" type="button" data-bs-toggle="collapse" data-bs-target="#faq{{ faq.id }}">
+              {{ faq.cau_hoi }}
+            </button>
+          </h3>
+          <div id="faq{{ faq.id }}" class="accordion-collapse collapse {% if forloop.first %}show{% endif %}" data-bs-parent="#faqAccordion">
+            <div class="accordion-body small text-muted">{{ faq.cau_tra_loi }}</div>
+          </div>
+        </div>
+        {% endfor %}
+      </div>
+    </div>
+  </section>
+</main>
+
+<!-- Footer thông tin liên hệ & pháp lý (đánh dấu chỗ cần bổ sung thông tin thật) -->
+<footer id="lien-he" class="text-white py-4 mt-5" style="background-color: #142842;">
+  <div class="container">
+    <div class="row g-3 small">
+      <div class="col-md-5">
+        <h3 class="h6 fw-bold text-warning">Cầm Đồ Hoàng Long</h3>
+        <p class="mb-1 text-light opacity-75">Dịch vụ cầm cố tài sản minh bạch, tuân thủ trần lãi suất theo Điều 468 Bộ luật Dân sự 2015.</p>
+        <p class="mb-0 text-light opacity-75">Giờ làm việc: 08:00 – 20:00 (Thứ 2 – Chủ Nhật)</p>
+      </div>
+      <div class="col-md-4">
+        <h3 class="h6 fw-bold text-warning">Thông tin cửa hàng</h3>
+        <p class="mb-1">Địa chỉ: <strong>02 Đường A2, KDC 91B, P. Ninh Kiều, TP. Cần Thơ</strong></p>
+        <p class="mb-1">Hotline / Zalo: <a href="tel:0944006013" class="text-warning fw-bold text-decoration-none">0944.006.013</a></p>
+        <p class="mb-2">Chủ tài khoản Vietcombank: <strong>LE HOANG LONG</strong> (STK: 9944006013)</p>
+        <a href="https://www.google.com/maps/search/?api=1&query=02+%C4%90%C6%B0%E1%BB%9Dng+A2,+KDC+91B,+Ninh+Ki%E1%BB%81u,+C%E1%BA%A7n+Th%C6%A1" target="_blank" rel="noopener" class="btn btn-sm btn-outline-warning">
+          <i class="bi bi-geo-alt-fill me-1"></i>Chỉ đường Google Maps
+        </a>
+      </div>
+      <div class="col-md-3">
+        <h3 class="h6 fw-bold text-warning">Pháp lý &amp; Hỗ trợ</h3>
+        <p class="mb-1">Giấy phép ĐKKD: <span class="text-light opacity-75">Theo quy định (Bản demo đồ án)</span></p>
+        <p class="mb-2">Giấy CN ANTT: <span class="text-light opacity-75">Theo NĐ 96/2016/NĐ-CP (Demo)</span></p>
+        <button class="btn btn-sm btn-warning fw-semibold" onclick="toggleChat(true)">Tra cứu hợp đồng qua AI</button>
+      </div>
+    </div>
+  </div>
+</footer>
+
+<!-- Thanh CTA cố định trên di động -->
+<div class="mobile-cta-bar d-md-none p-2">
+  <div class="d-flex gap-2">
+    <a href="#uoc-tinh" class="btn btn-outline-primary flex-fill fw-semibold btn-sm">
+      <i class="bi bi-calculator me-1"></i>Ước tính vay
+    </a>
+    <button class="btn btn-primary flex-fill fw-semibold btn-sm" onclick="toggleChat(true)">
+      <i class="bi bi-robot me-1"></i>Chat AI / Tra cứu
+    </button>
+  </div>
+</div>
+
+<!-- Bong bóng chat AI (AI-01) -->
+<button class="btn btn-primary chat-fab d-flex align-items-center justify-content-center" onclick="toggleChat()" aria-label="Mở trợ lý AI">
+  <i class="bi bi-chat-dots-fill fs-4"></i>
+</button>
+
+<div class="chat-widget d-none" id="chatWidget">
+  <div class="p-3 text-white d-flex justify-content-between align-items-center" style="background-color: #1e3a5f;">
+    <div>
+      <div class="fw-bold"><i class="bi bi-robot me-1"></i>Trợ lý AI Hoàng Long</div>
+      <div class="small opacity-75">Hỗ trợ lãi suất, ước tính vay &amp; tra cứu HĐ</div>
+    </div>
+    <button class="btn btn-sm btn-outline-light" onclick="toggleChat(false)" aria-label="Đóng chat"><i class="bi bi-x-lg"></i></button>
+  </div>
+
+  <div class="chat-messages" id="chatMessages">
+    {% for m in tin_nhans %}
+      <div class="msg-bubble {% if m.nguoi_gui == 'Khach' %}msg-khach{% elif m.nguoi_gui == 'NhanVien' %}msg-nv{% else %}msg-ai{% endif %}">{{ m.noi_dung }}</div>
+    {% endfor %}
+  </div>
+
+  <!-- Form xác minh hợp đồng (AI-04) -->
+  <div class="p-2 border-top bg-light d-none" id="verifyBox">
+    <div class="small fw-bold mb-1">Xác minh tra cứu hợp đồng</div>
+    <div class="row g-1">
+      <div class="col-4"><input id="vMaHd" class="form-control form-control-sm" placeholder="Mã HĐ"></div>
+      <div class="col-4"><input id="vSdt" class="form-control form-control-sm" placeholder="SĐT"></div>
+      <div class="col-4"><input id="vCccd" class="form-control form-control-sm" placeholder="4 số CCCD" maxlength="4"></div>
+    </div>
+    <div class="d-flex gap-1 mt-1">
+      <button class="btn btn-sm btn-primary flex-fill" onclick="submitVerify()">Xác minh</button>
+      <button class="btn btn-sm btn-outline-secondary" onclick="document.getElementById('verifyBox').classList.add('d-none')">Đóng</button>
+    </div>
+  </div>
+
+  <!-- Gợi ý nhanh -->
+  <div class="px-2 py-1 border-top bg-white d-flex gap-1 flex-wrap">
+    <button class="btn btn-sm btn-outline-secondary py-0 px-2" style="font-size:0.75rem" onclick="quickAsk('Lãi suất và thủ tục cầm đồ thế nào?')">Lãi suất &amp; thủ tục</button>
+    <button class="btn btn-sm btn-outline-secondary py-0 px-2" style="font-size:0.75rem" onclick="quickAsk('Tra cứu hợp đồng của tôi')">Tra cứu hợp đồng</button>
+    <button class="btn btn-sm btn-outline-warning py-0 px-2" style="font-size:0.75rem" onclick="requestStaff()">Gặp nhân viên</button>
+  </div>
+
+  <div class="p-2 border-top bg-white d-flex gap-2">
+    <input type="text" id="chatInput" class="form-control form-control-sm" placeholder="Nhập câu hỏi (tối đa 500 ký tự)..." maxlength="500" onkeydown="if(event.key==='Enter') sendMessage()">
+    <button class="btn btn-sm btn-primary" onclick="sendMessage()" aria-label="Gửi tin nhắn"><i class="bi bi-send"></i></button>
+  </div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+<script>
+const csrfToken = '{{ csrf_token }}';
+
+function selectEstType(keyword) {
+  const sel = document.getElementById('estLoai');
+  if (!sel) return;
+  for (let i = 0; i < sel.options.length; i++) {
+    if (sel.options[i].text.toLowerCase().includes(keyword.toLowerCase())) {
+      sel.selectedIndex = i;
+      calcEstimate();
+      break;
+    }
+  }
+}
+
+function formatVnd(num) {
+  return Math.round(num).toLocaleString('vi-VN') + ' đ';
+}
+
+function formatEstInput(el) {
+  const digits = (el.value || '').replace(/\D/g, '');
+  el.value = digits ? digits.replace(/\B(?=(\d{3})+(?!\d))/g, '.') : '';
+  calcEstimate();
+}
+
+function calcEstimate() {
+  const rateAsset = parseFloat(document.getElementById('estLoai').value || 0);
+  const rawGia = (document.getElementById('estGia').value || '').replace(/\./g, '');
+  const gia = parseFloat(rawGia || 0);
+  const days = parseInt(document.getElementById('estNgay').value || 30, 10);
+
+  const hanMuc = Math.round((gia * rateAsset / 100) / 1000) * 1000;
+  const is10Plus = hanMuc >= 10000000;
+  let pct = 4.0;
+  if (is10Plus) {
+    pct = days <= 3 ? 1.0 : (days <= 7 ? 1.5 : (days <= 15 ? 2.5 : (days <= 23 ? 3.5 : 4.0)));
+    document.getElementById('estMucLabel').textContent = 'Từ 10tr - 4,0%/tháng';
+  } else {
+    pct = days <= 3 ? 1.1 : (days <= 7 ? 1.65 : (days <= 15 ? 2.75 : (days <= 23 ? 3.85 : 4.4)));
+    document.getElementById('estMucLabel').textContent = 'Dưới 10tr - 4,4%/tháng';
+  }
+  const tongPhi = Math.round((hanMuc * pct / 100) / 1000) * 1000;
+  document.getElementById('estHanMuc').textContent = formatVnd(hanMuc);
+  document.getElementById('estTyLeNgay').textContent = pct.toString().replace('.', ',') + '%';
+  document.getElementById('estTongPhi').textContent = formatVnd(tongPhi);
+  document.getElementById('estTatToan').textContent = formatVnd(hanMuc + tongPhi);
+}
+document.addEventListener('DOMContentLoaded', calcEstimate);
+
+function toggleChat(forceOpen) {
+  const w = document.getElementById('chatWidget');
+  if (forceOpen === true) w.classList.remove('d-none');
+  else if (forceOpen === false) w.classList.add('d-none');
+  else w.classList.toggle('d-none');
+  scrollBottom();
+}
+
+function scrollBottom() {
+  const box = document.getElementById('chatMessages');
+  box.scrollTop = box.scrollHeight;
+}
+
+function appendBubble(text, cls) {
+  const box = document.getElementById('chatMessages');
+  const div = document.createElement('div');
+  div.className = 'msg-bubble ' + cls;
+  div.textContent = text;
+  box.appendChild(div);
+  scrollBottom();
+}
+
+function quickAsk(txt) {
+  document.getElementById('chatInput').value = txt;
+  sendMessage();
+}
+
+async function sendMessage() {
+  const inp = document.getElementById('chatInput');
+  const text = inp.value.trim();
+  if (!text) return;
+  inp.value = '';
+  appendBubble(text, 'msg-khach');
+
+  const res = await fetch('{% url "support:chat_send" %}', {
+    method: 'POST',
+    headers: {'Content-Type': 'application/json', 'X-CSRFToken': csrfToken},
+    body: JSON.stringify({message: text})
+  });
+  const data = await res.json();
+  if (data.error) {
+    appendBubble(data.error, 'msg-ai');
+    return;
+  }
+  appendBubble(data.reply, 'msg-ai');
+  if (data.show_verify_form) {
+    document.getElementById('verifyBox').classList.remove('d-none');
+  }
+}
+
+async function submitVerify() {
+  const payload = {
+    ma_hop_dong: document.getElementById('vMaHd').value,
+    so_dien_thoai: document.getElementById('vSdt').value,
+    cccd_4_so: document.getElementById('vCccd').value
+  };
+  const res = await fetch('{% url "support:chat_verify" %}', {
+    method: 'POST',
+    headers: {'Content-Type': 'application/json', 'X-CSRFToken': csrfToken},
+    body: JSON.stringify(payload)
+  });
+  const data = await res.json();
+  appendBubble(data.reply, 'msg-ai');
+  if (data.ok) document.getElementById('verifyBox').classList.add('d-none');
+}
+
+async function requestStaff() {
+  const res = await fetch('{% url "support:chat_staff" %}', {
+    method: 'POST',
+    headers: {'X-CSRFToken': csrfToken}
+  });
+  const data = await res.json();
+  appendBubble(data.reply, 'msg-ai');
+}
+
+// Poll tin nhắn mới khi nhân viên trả lời
+setInterval(async () => {
+  const w = document.getElementById('chatWidget');
+  if (w.classList.contains('d-none')) return;
+  const res = await fetch('{% url "support:chat_poll" %}');
+  const data = await res.json();
+  const box = document.getElementById('chatMessages');
+  if (data.messages && data.messages.length !== box.children.length) {
+    box.innerHTML = '';
+    data.messages.forEach(m => {
+      const cls = m.nguoi_gui === 'Khach' ? 'msg-khach' : (m.nguoi_gui === 'NhanVien' ? 'msg-nv' : 'msg-ai');
+      appendBubble(m.noi_dung, cls);
+    });
+  }
+}, 5000);
+</script>
+</body>
+</html>

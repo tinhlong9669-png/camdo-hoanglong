@@ -1,0 +1,74 @@
+{% extends 'base.html' %}
+{% load vnd_extras %}
+{% block title %}Cảnh báo đến hạn{% endblock %}
+{% block page_title %}Cảnh báo hợp đồng sắp đến hạn & quá hạn{% endblock %}
+
+{% block content %}
+<div class="card card-clean mb-4">
+  <div class="card-header bg-white fw-bold text-danger">
+    <i class="bi bi-exclamation-triangle-fill me-2"></i>Hợp đồng quá hạn ({{ qua_han|length }})
+  </div>
+  <div class="table-responsive">
+    <table class="table table-hover mb-0">
+      <thead class="table-light">
+        <tr>
+          <th>Mã HĐ</th>
+          <th>Khách hàng</th>
+          <th>SĐT</th>
+          <th>Số tiền vay</th>
+          <th>Ngày đến hạn</th>
+          <th></th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for hd in qua_han %}
+        <tr>
+          <td class="fw-semibold">{{ hd.ma_hop_dong }}</td>
+          <td>{{ hd.khach_hang.ho_ten }}</td>
+          <td>{{ hd.khach_hang.so_dien_thoai }}</td>
+          <td>{{ hd.so_tien_vay|vnd }} đ</td>
+          <td class="text-danger fw-semibold">{{ hd.ngay_den_han|date:"d/m/Y" }}</td>
+          <td class="text-end"><a href="{% url 'pawn:hop_dong_detail' hd.pk %}" class="btn btn-sm btn-outline-danger">Xử lý</a></td>
+        </tr>
+        {% empty %}
+        <tr><td colspan="6" class="text-center text-muted py-3">Không có hợp đồng quá hạn.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+
+<div class="card card-clean">
+  <div class="card-header bg-white fw-bold text-warning">
+    <i class="bi bi-clock-history me-2"></i>Sắp đến hạn trong {{ due_days }} ngày tới ({{ sap_den_han|length }})
+  </div>
+  <div class="table-responsive">
+    <table class="table table-hover mb-0">
+      <thead class="table-light">
+        <tr>
+          <th>Mã HĐ</th>
+          <th>Khách hàng</th>
+          <th>SĐT</th>
+          <th>Số tiền vay</th>
+          <th>Ngày đến hạn</th>
+          <th></th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for hd in sap_den_han %}
+        <tr>
+          <td class="fw-semibold">{{ hd.ma_hop_dong }}</td>
+          <td>{{ hd.khach_hang.ho_ten }}</td>
+          <td>{{ hd.khach_hang.so_dien_thoai }}</td>
+          <td>{{ hd.so_tien_vay|vnd }} đ</td>
+          <td class="fw-semibold">{{ hd.ngay_den_han|date:"d/m/Y" }}</td>
+          <td class="text-end"><a href="{% url 'pawn:hop_dong_detail' hd.pk %}" class="btn btn-sm btn-outline-primary">Xem</a></td>
+        </tr>
+        {% empty %}
+        <tr><td colspan="6" class="text-center text-muted py-3">Không có hợp đồng sắp đến hạn.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endblock %}

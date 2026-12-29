@@ -1,0 +1,87 @@
+{% extends 'base.html' %}
+{% load vnd_extras %}
+{% block title %}Tổng quan - Cầm Đồ An Tâm{% endblock %}
+{% block page_title %}Tổng quan hoạt động{% endblock %}
+
+{% block content %}
+<div class="row g-3 mb-4">
+  <div class="col-md-3 col-sm-6">
+    <div class="card stat-card p-3">
+      <div class="text-muted small">Hợp đồng đang cầm</div>
+      <div class="fs-3 fw-bold text-primary">{{ so_dang_cam }}</div>
+    </div>
+  </div>
+  <div class="col-md-3 col-sm-6">
+    <div class="card stat-card p-3">
+      <div class="text-muted small">Tổng dư nợ gốc</div>
+      <div class="fs-4 fw-bold text-dark">{{ tong_du_no|vnd }} đ</div>
+    </div>
+  </div>
+  <div class="col-md-3 col-sm-6">
+    <div class="card stat-card p-3">
+      <div class="text-muted small">Quá hạn / Sắp đến hạn</div>
+      <div class="fs-3 fw-bold text-danger">{{ so_qua_han }} <span class="fs-6 text-warning">/ {{ so_sap_den_han }} sắp hạn</span></div>
+    </div>
+  </div>
+  <div class="col-md-3 col-sm-6">
+    <div class="card stat-card p-3">
+      <div class="text-muted small">Tiền thu hôm nay</div>
+      <div class="fs-4 fw-bold text-success">{{ thu_hom_nay|vnd }} đ</div>
+    </div>
+  </div>
+</div>
+
+{% if cho_cskh > 0 %}
+<div class="alert alert-warning d-flex justify-content-between align-items-center">
+  <span><i class="bi bi-chat-dots-fill me-2"></i>Có <strong>{{ cho_cskh }}</strong> hội thoại khách hàng đang chờ nhân viên hỗ trợ!</span>
+  <a href="{% url 'support:cskh_queue' %}" class="btn btn-sm btn-warning">Mở hàng chờ chat</a>
+</div>
+{% endif %}
+
+<div class="card card-clean">
+  <div class="card-header bg-white d-flex justify-content-between align-items-center py-3">
+    <h6 class="mb-0 fw-bold">Hợp đồng gần đây</h6>
+    <div class="d-flex gap-2">
+      <a href="{% url 'pawn:hop_dong_create' %}" class="btn btn-sm btn-primary"><i class="bi bi-plus-lg me-1"></i>Lập hợp đồng</a>
+      <a href="{% url 'pawn:hop_dong_list' %}" class="btn btn-sm btn-outline-secondary">Xem tất cả</a>
+    </div>
+  </div>
+  <div class="table-responsive">
+    <table class="table table-hover align-middle mb-0">
+      <thead class="table-light">
+        <tr>
+          <th>Mã HĐ</th>
+          <th>Khách hàng</th>
+          <th>Số tiền vay</th>
+          <th>Ngày cầm</th>
+          <th>Đến hạn</th>
+          <th>Trạng thái</th>
+          <th></th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for hd in hop_dong_moi %}
+        <tr>
+          <td class="fw-semibold">{{ hd.ma_hop_dong }}</td>
+          <td>{{ hd.khach_hang.ho_ten }}</td>
+          <td>{{ hd.so_tien_vay|vnd }} đ</td>
+          <td>{{ hd.ngay_cam|date:"d/m/Y" }}</td>
+          <td>{{ hd.ngay_den_han|date:"d/m/Y" }}</td>
+          <td>
+            {% if hd.trang_thai == 'DangCam' %}<span class="badge bg-primary">Đang cầm</span>
+            {% elif hd.trang_thai == 'QuaHan' %}<span class="badge bg-danger">Quá hạn</span>
+            {% elif hd.trang_thai == 'DaChuoc' %}<span class="badge bg-success">Đã chuộc</span>
+            {% else %}<span class="badge bg-secondary">Đã thanh lý</span>{% endif %}
+          </td>
+          <td class="text-end">
+            <a href="{% url 'pawn:hop_dong_detail' hd.pk %}" class="btn btn-sm btn-outline-primary">Chi tiết</a>
+          </td>
+        </tr>
+        {% empty %}
+        <tr><td colspan="7" class="text-center text-muted py-4">Chưa có hợp đồng nào.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endblock %}

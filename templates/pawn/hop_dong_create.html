@@ -1,0 +1,195 @@
+{% extends 'base.html' %}
+{% load static %}
+{% block title %}Lập hợp đồng cầm đồ{% endblock %}
+{% block page_title %}Lập hợp đồng cầm đồ mới{% endblock %}
+
+{% block content %}
+<form method="post">
+  {% csrf_token %}
+  <div class="row g-3">
+    <!-- Form chính -->
+    <div class="col-lg-5">
+      <div class="card card-clean p-3 mb-3">
+        <h6 class="fw-bold mb-3">1. Thông tin khách hàng</h6>
+        <div class="mb-3">
+          <label class="form-label fw-semibold">Chọn khách hàng có sẵn</label>
+          {{ form.khach_hang }}
+        </div>
+        <div class="border-top pt-2">
+          <div class="small text-muted mb-2">Hoặc nhập nhanh khách hàng mới (nếu chưa chọn ở trên):</div>
+          <div class="row g-2">
+            <div class="col-md-6">{{ form.kh_ho_ten }}</div>
+            <div class="col-md-6">{{ form.kh_cccd }}</div>
+            <div class="col-md-12">{{ form.kh_sdt }}</div>
+            <div class="col-md-4">
+              <select id="hdProvince" class="form-select form-select-sm"><option value="">-- Tỉnh / TP --</option></select>
+            </div>
+            <div class="col-md-4">
+              <select id="hdDistrict" class="form-select form-select-sm"><option value="">-- Quận / Huyện --</option></select>
+            </div>
+            <div class="col-md-4">
+              <select id="hdWard" class="form-select form-select-sm"><option value="">-- Phường / Xã --</option></select>
+            </div>
+            <div class="col-md-12">
+              <input type="text" id="hdStreet" class="form-control form-control-sm" placeholder="Số nhà, tên đường...">
+            </div>
+            <div class="col-md-12">{{ form.kh_dia_chi }}</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="card card-clean p-3">
+        <h6 class="fw-bold mb-3">2. Thông tin khoản vay</h6>
+        <div class="mb-3">
+          <label class="form-label fw-semibold">{{ form.goi_lai.label }}</label>
+          {{ form.goi_lai }}
+        </div>
+        <div class="mb-3">
+          <label class="form-label fw-semibold">{{ form.ngay_cam.label }}</label>
+          {{ form.ngay_cam }}
+        </div>
+        <div class="alert alert-info py-2 small">
+          Tổng định giá: <strong id="lblTongDinhGia">0 đ</strong><br>
+          Hạn mức vay tối đa: <strong id="lblHanMuc">0 đ</strong>
+        </div>
+        <div class="mb-3">
+          <label class="form-label fw-semibold">{{ form.so_tien_vay.label }}</label>
+          {{ form.so_tien_vay }}
+        </div>
+        <div class="mb-3">
+          <label class="form-label fw-semibold">{{ form.ghi_chu.label }}</label>
+          {{ form.ghi_chu }}
+        </div>
+        <button type="submit" class="btn btn-primary w-100 py-2 fw-semibold">
+          <i class="bi bi-check-circle me-1"></i>Lưu hợp đồng cầm đồ
+        </button>
+      </div>
+    </div>
+
+    <!-- Form phụ: Danh sách tài sản -->
+    <div class="col-lg-7">
+      <div class="card card-clean p-3">
+        <div class="d-flex justify-content-between align-items-center mb-3">
+          <h6 class="fw-bold mb-0">3. Danh sách tài sản cầm cố</h6>
+          <button type="button" class="btn btn-sm btn-outline-primary" onclick="addAssetRow()">
+            <i class="bi bi-plus-lg me-1"></i>Thêm tài sản
+          </button>
+        </div>
+        <div id="assetRows">
+          {% if submitted_assets %}
+            {% for sa in submitted_assets %}
+            <div class="asset-row border rounded p-3 mb-2 bg-light">
+              <div class="row g-2">
+                <div class="col-md-5">
+                  <label class="form-label small mb-1">Tên tài sản *</label>
+                  <input type="text" name="asset_ten" class="form-control" value="{{ sa.ten }}" placeholder="VD: iPhone 15 Pro Max" required>
+                </div>
+                <div class="col-md-4">
+                  <label class="form-label small mb-1">Loại tài sản *</label>
+                  <select name="asset_loai" class="form-select asset-loai" onchange="recalcLimit()" required>
+                    {% for l in loai_tai_sans %}
+                    <option value="{{ l.id }}" {% if sa.loai == l.id|stringformat:"s" %}selected{% endif %}>{{ l.ten_loai }} ({{ l.ty_le_cho_vay }}%)</option>
+                    {% endfor %}
+                  </select>
+                </div>
+                <div class="col-md-3">
+                  <label class="form-label small mb-1">Định giá (VNĐ) *</label>
+                  <input type="text" inputmode="numeric" name="asset_gia" class="form-control asset-gia vnd-input" value="{{ sa.gia }}" placeholder="VD: 20.000.000" oninput="recalcLimit()" required>
+                </div>
+                <div class="col-12">
+                  <input type="text" name="asset_mota" class="form-control form-control-sm" value="{{ sa.mota }}" placeholder="Mô tả tình trạng, số seri / biển số...">
+                </div>
+              </div>
+              {% if not forloop.first %}
+              <button type="button" class="btn btn-sm btn-link text-danger p-0 mt-1" onclick="this.closest('.asset-row').remove(); recalcLimit();">Xóa dòng này</button>
+              {% endif %}
+            </div>
+            {% endfor %}
+          {% else %}
+          <div class="asset-row border rounded p-3 mb-2 bg-light">
+            <div class="row g-2">
+              <div class="col-md-5">
+                <label class="form-label small mb-1">Tên tài sản *</label>
+                <input type="text" name="asset_ten" class="form-control" placeholder="VD: iPhone 15 Pro Max" required>
+              </div>
+              <div class="col-md-4">
+                <label class="form-label small mb-1">Loại tài sản *</label>
+                <select name="asset_loai" class="form-select asset-loai" onchange="recalcLimit()" required>
+                  {% for l in loai_tai_sans %}
+                  <option value="{{ l.id }}">{{ l.ten_loai }} ({{ l.ty_le_cho_vay }}%)</option>
+                  {% endfor %}
+                </select>
+              </div>
+              <div class="col-md-3">
+                <label class="form-label small mb-1">Định giá (VNĐ) *</label>
+                <input type="text" inputmode="numeric" name="asset_gia" class="form-control asset-gia vnd-input" placeholder="VD: 20.000.000" oninput="recalcLimit()" required>
+              </div>
+              <div class="col-12">
+                <input type="text" name="asset_mota" class="form-control form-control-sm" placeholder="Mô tả tình trạng, số seri / biển số...">
+              </div>
+            </div>
+          </div>
+          {% endif %}
+        </div>
+      </div>
+    </div>
+  </div>
+</form>
+
+<script src="{% static 'js/vn_address.js' %}"></script>
+<script>
+const loaiRates = {{ loai_rates_json|safe }};
+
+initVnAddressPicker({
+  provinceId: 'hdProvince',
+  districtId: 'hdDistrict',
+  wardId: 'hdWard',
+  streetId: 'hdStreet',
+  targetId: 'id_kh_dia_chi'
+});
+
+document.querySelectorAll('input, select, textarea').forEach(el => {
+  if (!el.classList.contains('form-control') && !el.classList.contains('form-select') && el.type !== 'hidden') {
+    el.classList.add(el.tagName === 'SELECT' ? 'form-select' : 'form-control');
+  }
+});
+
+document.getElementById('id_kh_ho_ten').placeholder = 'Họ tên khách mới';
+document.getElementById('id_kh_cccd').placeholder = 'CCCD 12 số';
+document.getElementById('id_kh_sdt').placeholder = 'Số điện thoại';
+const khDiaChiEl = document.getElementById('id_kh_dia_chi');
+khDiaChiEl.placeholder = 'Địa chỉ (tự ghép từ Tỉnh/Quận/Phường + Số nhà)';
+khDiaChiEl.readOnly = true;
+khDiaChiEl.classList.add('bg-light');
+
+function addAssetRow() {
+  const container = document.getElementById('assetRows');
+  const first = container.querySelector('.asset-row');
+  const clone = first.cloneNode(true);
+  clone.querySelectorAll('input').forEach(i => i.value = '');
+  const delBtn = document.createElement('button');
+  delBtn.type = 'button';
+  delBtn.className = 'btn btn-sm btn-link text-danger p-0 mt-1';
+  delBtn.textContent = 'Xóa dòng này';
+  delBtn.onclick = function() { clone.remove(); recalcLimit(); };
+  clone.appendChild(delBtn);
+  container.appendChild(clone);
+}
+
+function recalcLimit() {
+  let tongDinhGia = 0;
+  let hanMuc = 0;
+  document.querySelectorAll('.asset-row').forEach(row => {
+    const raw = (row.querySelector('.asset-gia').value || '').replace(/\./g, '');
+    const gia = parseFloat(raw || 0);
+    const loaiId = row.querySelector('.asset-loai').value;
+    const rate = parseFloat(loaiRates[loaiId] || 0);
+    tongDinhGia += gia;
+    hanMuc += Math.round(gia * rate / 100);
+  });
+  document.getElementById('lblTongDinhGia').textContent = tongDinhGia.toLocaleString('vi-VN') + ' đ';
+  document.getElementById('lblHanMuc').textContent = hanMuc.toLocaleString('vi-VN') + ' đ';
+}
+document.addEventListener('DOMContentLoaded', recalcLimit);
+</script>
+{% endblock %}

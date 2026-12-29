@@ -1,0 +1,23 @@
+services:
+  web:
+    build: .
+    image: camdo-hoanglong:latest
+    container_name: camdo_hoanglong_web
+    restart: unless-stopped
+    ports:
+      - "8000:8000"
+    env_file:
+      - .env
+    environment:
+      DEBUG: "False"
+      USE_HTTPS: "False"
+      ALLOWED_HOSTS: "127.0.0.1,localhost,camdohoanglong.vn,.onrender.com"
+      SQLITE_PATH: "/app/data/db.sqlite3"
+      AUTO_SEED_DATA: "true"
+    volumes:
+      - sqlite_data:/app/data
+      - media_data:/app/media
+
+volumes:
+  sqlite_data:
+  media_data:

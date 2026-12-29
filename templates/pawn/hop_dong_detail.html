@@ -1,0 +1,320 @@
+{% extends 'base.html' %}
+{% load vnd_extras %}
+{% block title %}Hợp đồng {{ hd.ma_hop_dong }}{% endblock %}
+{% block page_title %}Chi tiết hợp đồng: {{ hd.ma_hop_dong }}{% endblock %}
+
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-3 flex-wrap gap-2">
+  <div>
+    {% if hd.trang_thai == 'DangCam' %}<span class="badge bg-primary fs-6">Đang cầm</span>
+    {% elif hd.trang_thai == 'QuaHan' %}<span class="badge bg-danger fs-6">Quá hạn ({{ so_ngay_qh }} ngày)</span>
+    {% elif hd.trang_thai == 'DaChuoc' %}<span class="badge bg-success fs-6">Đã chuộc</span>
+    {% else %}<span class="badge bg-secondary fs-6">Đã thanh lý</span>{% endif %}
+  </div>
+  <div class="d-flex gap-2">
+    <a href="{% url 'pawn:hop_dong_pdf' hd.pk %}" target="_blank" class="btn btn-outline-dark">
+      <i class="bi bi-printer me-1"></i>In phiếu cầm (PDF + QR)
+    </a>
+    <a href="{% url 'pawn:hop_dong_list' %}" class="btn btn-outline-secondary">Danh sách HĐ</a>
+  </div>
+</div>
+
+<div class="row g-3 mb-4">
+  <div class="col-lg-7">
+    <div class="card card-clean p-3 h-100">
+      <h6 class="fw-bold mb-3">Thông tin hợp đồng</h6>
+      <div class="row g-2 small">
+        <div class="col-6"><strong>Khách hàng:</strong> <a href="{% url 'pawn:khach_hang_detail' hd.khach_hang.pk %}">{{ hd.khach_hang.ho_ten }}</a></div>
+        <div class="col-6"><strong>SĐT:</strong> {{ hd.khach_hang.so_dien_thoai }}</div>
+        <div class="col-6"><strong>CCCD:</strong> {{ hd.khach_hang.cccd }}</div>
+        <div class="col-6"><strong>Nhân viên lập:</strong> {{ hd.nhan_vien.ho_ten }}</div>
+        <div class="col-6"><strong>Ngày cầm:</strong> {{ hd.ngay_cam|date:"d/m/Y" }}</div>
+        <div class="col-6"><strong>Ngày đến hạn:</strong> {{ hd.ngay_den_han|date:"d/m/Y" }}</div>
+        <div class="col-6"><strong>Gói lãi chốt:</strong> {{ hd.goi_lai.ten_goi }} ({{ hd.lai_suat_chot }}%/tháng)</div>
+        <div class="col-6"><strong>Tính lãi từ:</strong> {{ hd.ngay_tinh_lai_cuoi|date:"d/m/Y" }}</div>
+        <div class="col-6"><strong>Tổng định giá:</strong> {{ hd.tong_dinh_gia|vnd }} đ</div>
+        <div class="col-6"><strong>Hạn mức tối đa:</strong> {{ hd.han_muc_toi_da|vnd }} đ</div>
+        <div class="col-12 fs-6 mt-2"><strong>Số tiền vay (Gốc):</strong> <span class="text-primary fw-bold">{{ hd.so_tien_vay|vnd }} đ</span></div>
+      </div>
+
+      {% if hd.is_active %}
+      <div class="alert alert-warning mt-3 mb-0 small">
+        <div>Lãi cơ bản ({{ so_ngay_tinh }} ngày): <strong>{{ tien_lai_hien_tai|vnd }} đ</strong> + Phí quản lý &amp; thẩm định: <strong>{{ phi_goi_y|vnd }} đ</strong></div>
+        <div class="mt-1">
+          Tổng lãi + phí cần đóng: <strong class="text-danger">{{ tong_lai_va_phi|vnd }} đ</strong> |
+          Tổng tiền chuộc đồ: <strong class="text-success">{{ tong_chuoc_ca_phi|vnd }} đ</strong>
+        </div>
+      </div>
+      {% endif %}
+    </div>
+  </div>
+
+  <!-- Nghiệp vụ thu tiền / Thanh lý -->
+  <div class="col-lg-5">
+    {% if hd.is_active %}
+    <div class="card card-clean p-3 mb-3">
+      <h6 class="fw-bold mb-2">Đóng lãi / Chuộc tài sản</h6>
+      <form method="post" id="thuForm">
+        {% csrf_token %}
+        <div class="mb-2">
+          <label class="form-label small mb-1">Phương thức</label>
+          {{ dong_lai_form.phuong_thuc }}
+        </div>
+        <div class="row g-2 mb-2">
+          <div class="col-5">
+            <label class="form-label small mb-1">Phí DV (tự động) <i class="bi bi-lock-fill text-muted"></i></label>
+            {{ dong_lai_form.phi_dich_vu }}
+          </div>
+          <div class="col-7">
+            <label class="form-label small mb-1">Lý do phí dịch vụ <i class="bi bi-lock-fill text-muted"></i></label>
+            {{ dong_lai_form.ly_do_phi }}
+          </div>
+        </div>
+        <div class="mb-3">
+          <label class="form-label small mb-1">Ghi chú</label>
+          {{ dong_lai_form.ghi_chu }}
+        </div>
+        <div class="d-flex gap-2 mb-2">
+          <button type="submit" formaction="{% url 'pawn:hop_dong_dong_lai' hd.pk %}" class="btn btn-primary flex-fill">
+            Đóng lãi & Gia hạn
+          </button>
+          <button type="submit" formaction="{% url 'pawn:hop_dong_chuoc' hd.pk %}" class="btn btn-success flex-fill" onclick="return confirm('Xác nhận khách chuộc tài sản và tất toán hợp đồng?');">
+            Chuộc tài sản
+          </button>
+        </div>
+        <button type="button" class="btn btn-outline-primary btn-sm w-100" onclick="toggleQrBox(true)">
+          <i class="bi bi-qr-code-scan me-1"></i>Tạo QR chuyển khoản đúng số tiền
+        </button>
+      </form>
+
+      <!-- Khối QR thanh toán chuyển khoản -->
+      <div id="qrPaymentBox" class="border rounded p-3 mt-3 bg-light d-none">
+        <div class="d-flex justify-content-between align-items-center mb-2">
+          <span class="fw-bold small text-primary"><i class="bi bi-qr-code me-1"></i>QR Chuyển Khoản (VietQR)</span>
+          <button type="button" class="btn-close btn-sm" onclick="toggleQrBox(false)"></button>
+        </div>
+        <div class="btn-group btn-group-sm w-100 mb-2">
+          <button type="button" id="btnQrDongLai" class="btn btn-primary" onclick="setQrMode('dong_lai')">QR Đóng lãi</button>
+          <button type="button" id="btnQrChuocDo" class="btn btn-outline-primary" onclick="setQrMode('chuoc_do')">QR Chuộc đồ</button>
+        </div>
+        <div class="text-center bg-white p-2 rounded border mb-2">
+          <img id="qrImg" src="" alt="QR Thanh toán" style="max-width: 210px; width: 100%;" onerror="fallbackLocalQr()">
+        </div>
+        <div class="small">
+          <div><strong>Ngân hàng:</strong> {{ bank_name }} - STK: <code>{{ bank_account }}</code></div>
+          <div><strong>Chủ TK:</strong> {{ bank_account_name }}</div>
+          <div><strong>Số tiền chính xác:</strong> <span id="qrAmountText" class="text-danger fw-bold fs-6"></span></div>
+          <div><strong>Nội dung CK:</strong> <code id="qrMemoText"></code></div>
+        </div>
+      </div>
+    </div>
+
+    {% if so_ngay_qh > nguong_thanh_ly %}
+    <div class="card card-clean p-3 border border-danger">
+      <h6 class="fw-bold text-danger mb-2">Thanh lý tài sản quá hạn (&gt; {{ nguong_thanh_ly }} ngày)</h6>
+      {% if not hd.da_bao_khach_thanh_ly %}
+      <form method="post" action="{% url 'pawn:hop_dong_bao_khach' hd.pk %}" class="mb-2">
+        {% csrf_token %}
+        <button class="btn btn-sm btn-outline-warning w-100">Xác nhận đã thông báo khách hàng</button>
+      </form>
+      {% else %}
+      <div class="small text-success mb-2"><i class="bi bi-check-circle me-1"></i>Đã thông báo khách hàng.</div>
+      {% if is_quan_ly %}
+      <form method="post" action="{% url 'pawn:hop_dong_thanh_ly' hd.pk %}" onsubmit="return confirm('Xác nhận thanh lý hợp đồng này?');">
+        {% csrf_token %}
+        <div class="row g-2 mb-2">
+          <div class="col-6">
+            <label class="form-label small mb-1">Giá bán thanh lý</label>
+            {{ thanh_ly_form.gia_ban }}
+          </div>
+          <div class="col-6">
+            <label class="form-label small mb-1">Chi phí thanh lý</label>
+            {{ thanh_ly_form.chi_phi_thanh_ly }}
+          </div>
+        </div>
+        <div class="mb-2">{{ thanh_ly_form.ghi_chu }}</div>
+        <button class="btn btn-danger btn-sm w-100">Duyệt thanh lý (Quản lý)</button>
+      </form>
+      {% else %}
+      <div class="small text-muted">Chỉ Quản lý mới có quyền duyệt thanh lý.</div>
+      {% endif %}
+      {% endif %}
+    </div>
+    {% endif %}
+    {% elif hd.thanh_ly %}
+    <div class="card card-clean p-3">
+      <h6 class="fw-bold text-secondary">Biên bản thanh lý</h6>
+      <p class="small mb-1"><strong>Giá bán:</strong> {{ hd.thanh_ly.gia_ban|vnd }} đ</p>
+      <p class="small mb-1"><strong>Nợ gốc + Lãi + Chi phí:</strong> {{ hd.thanh_ly.tong_no_goc|vnd }} + {{ hd.thanh_ly.tong_lai_chua_thu|vnd }} + {{ hd.thanh_ly.chi_phi_thanh_ly|vnd }} đ</p>
+      <p class="small mb-0"><strong>Tiền thừa trả khách:</strong> <span class="text-success fw-bold">{{ hd.thanh_ly.tien_tra_khach|vnd }} đ</span></p>
+    </div>
+    {% endif %}
+  </div>
+</div>
+
+<!-- Tài sản cầm cố -->
+<div class="card card-clean mb-4">
+  <div class="card-header bg-white fw-bold">Danh sách tài sản trong hợp đồng</div>
+  <div class="table-responsive">
+    <table class="table table-hover mb-0">
+      <thead class="table-light">
+        <tr>
+          <th>Tên tài sản</th>
+          <th>Loại</th>
+          <th>Giá định giá</th>
+          <th>Hạn mức cho vay</th>
+          <th>Trạng thái tài sản</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for ct in chi_tiets %}
+        <tr>
+          <td class="fw-semibold">{{ ct.tai_san.ten_tai_san }}</td>
+          <td>{{ ct.tai_san.loai_tai_san.ten_loai }}</td>
+          <td>{{ ct.gia_dinh_gia|vnd }} đ</td>
+          <td>{{ ct.han_muc_tai_san|vnd }} đ</td>
+          <td>{{ ct.tai_san.get_trang_thai_display }}</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+
+<!-- Lịch sử phiếu thu -->
+<div class="card card-clean">
+  <div class="card-header bg-white fw-bold">Lịch sử thu tiền (Phiếu thu)</div>
+  <div class="table-responsive">
+    <table class="table table-hover align-middle mb-0">
+      <thead class="table-light">
+        <tr>
+          <th>Mã phiếu</th>
+          <th>Loại thu</th>
+          <th>Tiền gốc</th>
+          <th>Tiền lãi</th>
+          <th>Phí DV</th>
+          <th>Tổng thu</th>
+          <th>Phương thức</th>
+          <th>Ngày thu</th>
+          <th class="text-end">In</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for pt in phieu_thus %}
+        <tr>
+          <td class="fw-semibold">{{ pt.ma_phieu }}</td>
+          <td>{{ pt.get_loai_thu_display }}</td>
+          <td>{{ pt.tien_goc|vnd }} đ</td>
+          <td>{{ pt.tien_lai|vnd }} đ</td>
+          <td>{{ pt.phi_dich_vu|vnd }} đ</td>
+          <td class="fw-bold">{{ pt.so_tien|vnd }} đ</td>
+          <td>{{ pt.get_phuong_thuc_display }}</td>
+          <td>{{ pt.ngay_thu|date:"d/m/Y H:i" }}</td>
+          <td class="text-end">
+            <a href="{% url 'pawn:phieu_thu_pdf' pt.pk %}" target="_blank" class="btn btn-sm btn-outline-dark">PDF</a>
+          </td>
+        </tr>
+        {% empty %}
+        <tr><td colspan="9" class="text-center text-muted py-3">Chưa có phiếu thu nào.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+
+<script>
+document.querySelectorAll('#thuForm input, #thuForm select, form input, form textarea').forEach(el => {
+  if (el.type !== 'hidden' && !el.classList.contains('form-control') && !el.classList.contains('form-select')) {
+    el.classList.add(el.tagName === 'SELECT' ? 'form-select' : 'form-control');
+    el.classList.add('form-control-sm');
+  }
+});
+
+let currentQrMode = 'dong_lai';
+const baseLai = {{ tien_lai_hien_tai|default:0 }};
+const baseChuoc = {{ tong_chuoc|default:0 }};
+const maHd = '{{ hd.ma_hop_dong }}';
+const bankBin = '{{ bank_bin }}';
+const bankAcc = '{{ bank_account }}';
+const bankAccName = '{{ bank_account_name }}';
+const localQrBase = "{% url 'pawn:hop_dong_qr_thanh_toan' hd.pk %}";
+
+function toggleQrBox(show) {
+  const box = document.getElementById('qrPaymentBox');
+  if (!box) return;
+  if (show) {
+    box.classList.remove('d-none');
+    updateQrPayment();
+  } else {
+    box.classList.add('d-none');
+  }
+}
+
+function setQrMode(mode) {
+  currentQrMode = mode;
+  document.getElementById('btnQrDongLai').className = mode === 'dong_lai' ? 'btn btn-primary' : 'btn btn-outline-primary';
+  document.getElementById('btnQrChuocDo').className = mode === 'chuoc_do' ? 'btn btn-success' : 'btn btn-outline-success';
+  updateQrPayment();
+}
+
+function getCurrentPhi() {
+  const el = document.getElementById('id_phi_dich_vu');
+  const raw = (el ? el.value : '0').replace(/\./g, '');
+  return Math.max(0, parseInt(raw || 0, 10) || 0);
+}
+
+function updateQrPayment() {
+  const phi = getCurrentPhi();
+  const amount = (currentQrMode === 'chuoc_do' ? baseChuoc : baseLai) + phi;
+  const memo = maHd + (currentQrMode === 'chuoc_do' ? ' CHUOC DO' : ' DONG LAI');
+  document.getElementById('qrAmountText').textContent = amount.toLocaleString('vi-VN') + ' đ';
+  document.getElementById('qrMemoText').textContent = memo;
+
+  const vietQrUrl = `https://img.vietqr.io/image/${bankBin}-${bankAcc}-compact2.png?amount=${amount}&addInfo=${encodeURIComponent(memo)}&accountName=${encodeURIComponent(bankAccName)}`;
+  const img = document.getElementById('qrImg');
+  img.dataset.fallbackUsed = '';
+  img.src = vietQrUrl;
+}
+
+function fallbackLocalQr() {
+  const img = document.getElementById('qrImg');
+  if (img.dataset.fallbackUsed) return;
+  img.dataset.fallbackUsed = '1';
+  img.src = `${localQrBase}?loai=${currentQrMode}&phi=${getCurrentPhi()}`;
+}
+
+function setQrButtonAndBoxByMethod() {
+  if (!selPhuongThuc) return;
+  if (selPhuongThuc.value === 'ChuyenKhoan') {
+    toggleQrBox(true);
+  } else {
+    toggleQrBox(false);
+  }
+}
+
+const selPhuongThuc = document.getElementById('id_phuong_thuc');
+if (selPhuongThuc) {
+  selPhuongThuc.addEventListener('change', setQrButtonAndBoxByMethod);
+}
+['id_phi_dich_vu', 'id_ly_do_phi'].forEach(id => {
+  const el = document.getElementById(id);
+  if (el) {
+    el.readOnly = true;
+    el.classList.add('bg-light');
+  }
+});
+const btnOpenQr = document.querySelector('[onclick="toggleQrBox(true)"]');
+if (btnOpenQr && selPhuongThuc) {
+  btnOpenQr.addEventListener('click', () => {
+    selPhuongThuc.value = 'ChuyenKhoan';
+  });
+}
+const inpPhi = document.getElementById('id_phi_dich_vu');
+if (inpPhi) {
+  inpPhi.addEventListener('input', () => {
+    const box = document.getElementById('qrPaymentBox');
+    if (box && !box.classList.contains('d-none')) updateQrPayment();
+  });
+}
+</script>
+{% endblock %}
