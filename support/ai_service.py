@@ -50,7 +50,14 @@ def tool_lay_thong_tin_lai_suat_va_thu_tuc() -> dict:
 
 def tool_uoc_tinh_vay(ten_loai_tai_san: str, gia_tri_tai_san_vnd: float, so_ngay: int = 30) -> dict:
     """Hàm cho AI (function calling) ước tính khoản vay theo loại tài sản trong DB."""
-    loai = LoaiTaiSan.objects.filter(ten_loai__icontains=ten_loai_tai_san).first()
+    norm_query = _strip_accents(ten_loai_tai_san or '')
+    loai = _detect_asset_type(norm_query)
+    if not loai and norm_query:
+        for item in LoaiTaiSan.objects.all():
+            norm_item = _strip_accents(item.ten_loai)
+            if norm_query in norm_item or norm_item in norm_query:
+                loai = item
+                break
     if not loai:
         loai = LoaiTaiSan.objects.first()
     goi = GoiLai.objects.filter(dang_su_dung=True).order_by('lai_suat_thang').first()

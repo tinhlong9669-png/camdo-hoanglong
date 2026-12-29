@@ -7,7 +7,7 @@
   {% for m in tin_nhans %}
   <div class="mb-2 d-flex flex-column {% if m.nguoi_gui == 'Khach' %}align-items-start{% else %}align-items-end{% endif %}">
     <small class="text-muted mb-1">{{ m.get_nguoi_gui_display }} • {{ m.thoi_gian|date:"H:i d/m" }}</small>
-    <div class="p-2 rounded {% if m.nguoi_gui == 'Khach' %}bg-white border{% elif m.nguoi_gui == 'NhanVien' %}bg-primary text-white{% else %}bg-warning-subtle{% endif %}" style="max-width: 75%; white-space: pre-wrap;">{{ m.noi_dung }}</div>
+    <div class="p-2 rounded admin-chat-msg {% if m.nguoi_gui == 'Khach' %}bg-white border{% elif m.nguoi_gui == 'NhanVien' %}bg-primary text-white{% else %}bg-warning-subtle{% endif %}" style="max-width: 75%; white-space: pre-wrap;">{{ m.noi_dung }}</div>
   </div>
   {% endfor %}
 </div>
@@ -50,8 +50,16 @@ function useQuickReply(text) {
 }
 
 function escapeHtml(str) {
-  return str.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+  return String(str || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 }
+
+function renderChatMd(str) {
+  return escapeHtml(str).replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>');
+}
+
+document.querySelectorAll('.admin-chat-msg').forEach(el => {
+  el.innerHTML = renderChatMd(el.textContent);
+});
 
 setInterval(async () => {
   try {
@@ -68,7 +76,7 @@ setInterval(async () => {
           : (m.nguoi_gui === 'NhanVien' ? 'bg-primary text-white' : 'bg-warning-subtle');
         return `<div class="mb-2 d-flex flex-column ${align}">
           <small class="text-muted mb-1">${escapeHtml(m.nguoi_gui_display)} • ${escapeHtml(m.thoi_gian)}</small>
-          <div class="p-2 rounded ${bubble}" style="max-width: 75%; white-space: pre-wrap;">${escapeHtml(m.noi_dung)}</div>
+          <div class="p-2 rounded admin-chat-msg ${bubble}" style="max-width: 75%; white-space: pre-wrap;">${renderChatMd(m.noi_dung)}</div>
         </div>`;
       }).join('');
       adminChatBox.scrollTop = adminChatBox.scrollHeight;

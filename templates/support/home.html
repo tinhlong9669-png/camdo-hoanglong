@@ -522,11 +522,28 @@ function scrollBottom() {
   box.scrollTop = box.scrollHeight;
 }
 
+function renderChatHtml(rawText) {
+  const escaped = String(rawText || '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;');
+  return escaped
+    .replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>')
+    .replace(/\n/g, '<br>');
+}
+
+document.addEventListener('DOMContentLoaded', () => {
+  document.querySelectorAll('#chatMessages .msg-bubble').forEach(el => {
+    el.innerHTML = renderChatHtml(el.textContent);
+  });
+});
+
 function appendBubble(text, cls) {
   const box = document.getElementById('chatMessages');
   const div = document.createElement('div');
   div.className = 'msg-bubble ' + cls;
-  div.textContent = text;
+  div.innerHTML = renderChatHtml(text);
   box.appendChild(div);
   scrollBottom();
 }
