@@ -30,10 +30,16 @@ SECRET_KEY = os.getenv(
 )
 
 # SECURITY WARNING: don't run with debug turned on in production!
-_IS_CLOUD = bool(os.getenv('RENDER') or os.getenv('RENDER_EXTERNAL_HOSTNAME') or os.getenv('SPACE_ID'))
+_IS_CLOUD = bool(
+    os.getenv('RENDER')
+    or os.getenv('RENDER_EXTERNAL_HOSTNAME')
+    or os.getenv('SPACE_ID')
+    or os.getenv('PYTHONANYWHERE_DOMAIN')
+    or os.getenv('PYTHONANYWHERE_SITE')
+)
 DEBUG = os.getenv('DEBUG', 'False' if _IS_CLOUD else 'True').lower() in ('1', 'true', 'yes')
 
-_default_hosts = '127.0.0.1,localhost,camdohoanglong.vn,.onrender.com,.hf.space'
+_default_hosts = '127.0.0.1,localhost,camdohoanglong.vn,.onrender.com,.hf.space,.pythonanywhere.com'
 ALLOWED_HOSTS = [
     h.strip() for h in os.getenv('ALLOWED_HOSTS', _default_hosts).split(',') if h.strip()
 ]
@@ -42,7 +48,7 @@ for _host_env in ('RENDER_EXTERNAL_HOSTNAME', 'SPACE_HOST'):
     if _ext_host and _ext_host not in ALLOWED_HOSTS:
         ALLOWED_HOSTS.append(_ext_host)
 
-_default_csrf = 'https://*.onrender.com,https://*.hf.space,https://huggingface.co,https://camdohoanglong.vn'
+_default_csrf = 'https://*.onrender.com,https://*.hf.space,https://huggingface.co,https://*.pythonanywhere.com,https://camdohoanglong.vn'
 CSRF_TRUSTED_ORIGINS = [
     o.strip() for o in os.getenv('CSRF_TRUSTED_ORIGINS', _default_csrf).split(',') if o.strip()
 ]
