@@ -15,7 +15,7 @@ Start-Sleep -Seconds 2
 Write-Host "==> [2/2] Đang mở đường dẫn HTTPS công khai cho điện thoại (nhấn Ctrl+C để tắt)..." -ForegroundColor Yellow
 Write-Host "    (Tìm dòng có dạng https://xxxx-xxxx.trycloudflare.com bên dưới để mở trên điện thoại)" -ForegroundColor Cyan
 try {
-    & $cfPath tunnel --url http://127.0.0.1:8000
+    & $cfPath tunnel --protocol http2 --no-autoupdate --url http://127.0.0.1:8000
 } finally {
     if ($djangoProc -and -not $djangoProc.HasExited) {
         Stop-Process -Id $djangoProc.Id -Force -ErrorAction SilentlyContinue
