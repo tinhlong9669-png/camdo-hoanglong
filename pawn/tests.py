@@ -162,6 +162,16 @@ class PawnBusinessTests(TestCase):
         self.assertEqual(client.get(reverse('core:bao_cao_doanh_thu')).status_code, 403)
         self.assertEqual(client.get(reverse('pawn:goi_lai_create')).status_code, 403)
 
+    def test_form_khach_hang_chan_cccd_sdt_co_chu(self):
+        from pawn.forms import KhachHangForm
+        form = KhachHangForm(data={
+            'ho_ten': 'Test', 'cccd': '0920abc12345', 'so_dien_thoai': '09xx123456', 'dia_chi': 'Cần Thơ',
+        })
+        self.assertFalse(form.is_valid())
+        self.assertIn('cccd', form.errors)
+        self.assertIn('so_dien_thoai', form.errors)
+        self.assertEqual(form.fields['cccd'].widget.attrs.get('inputmode'), 'numeric')
+
     def test_gioi_han_dang_nhap_sai_5_lan(self):
         client = Client(HTTP_HOST='127.0.0.1:8000')
         for _ in range(5):

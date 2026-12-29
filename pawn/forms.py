@@ -4,7 +4,9 @@ from django import forms
 from django.conf import settings
 from django.utils import timezone
 
-from pawn.models import GoiLai, HopDong, KhachHang, LoaiTaiSan, PhieuThu, TaiSan
+from pawn.models import (
+    GoiLai, HopDong, KhachHang, LoaiTaiSan, PhieuThu, TaiSan, cccd_validator, sdt_validator,
+)
 
 
 class VndDecimalField(forms.DecimalField):
@@ -43,10 +45,32 @@ class GoiLaiForm(forms.ModelForm):
         return val
 
 
+CCCD_ATTRS = {
+    'inputmode': 'numeric',
+    'maxlength': '12',
+    'pattern': r'\d{12}',
+    'class': 'form-control digit-only',
+    'placeholder': 'CCCD 12 chữ số',
+    'title': 'CCCD phải gồm đúng 12 chữ số',
+}
+SDT_ATTRS = {
+    'inputmode': 'tel',
+    'maxlength': '11',
+    'pattern': r'0\d{8,10}',
+    'class': 'form-control digit-only',
+    'placeholder': 'VD: 0912345678',
+    'title': 'Số điện thoại bắt đầu bằng 0, gồm 9-11 chữ số',
+}
+
+
 class KhachHangForm(forms.ModelForm):
     class Meta:
         model = KhachHang
         fields = ['ho_ten', 'cccd', 'so_dien_thoai', 'dia_chi']
+        widgets = {
+            'cccd': forms.TextInput(attrs=CCCD_ATTRS),
+            'so_dien_thoai': forms.TextInput(attrs=SDT_ATTRS),
+        }
 
 
 class TaiSanForm(forms.ModelForm):
@@ -63,8 +87,14 @@ class HopDongMasterForm(forms.Form):
     )
     # Tùy chọn tạo nhanh khách mới nếu chưa có
     kh_ho_ten = forms.CharField(label='Họ tên khách mới', max_length=150, required=False)
-    kh_cccd = forms.CharField(label='CCCD (12 số)', max_length=12, required=False)
-    kh_sdt = forms.CharField(label='Số điện thoại', max_length=15, required=False)
+    kh_cccd = forms.CharField(
+        label='CCCD (12 số)', max_length=12, required=False,
+        validators=[cccd_validator], widget=forms.TextInput(attrs=CCCD_ATTRS),
+    )
+    kh_sdt = forms.CharField(
+        label='Số điện thoại', max_length=11, required=False,
+        validators=[sdt_validator], widget=forms.TextInput(attrs=SDT_ATTRS),
+    )
     kh_dia_chi = forms.CharField(label='Địa chỉ', max_length=255, required=False)
 
     goi_lai = forms.ModelChoiceField(

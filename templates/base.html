@@ -155,6 +155,21 @@ function formatVndDots(val) {
   if (Number(digits) > 100000000) digits = '100000000';
   return digits.replace(/\B(?=(\d{3})+(?!\d))/g, '.');
 }
+// Ô CCCD / SĐT: chỉ cho nhập chữ số (chặn gõ chữ, lọc cả khi dán)
+document.addEventListener('keydown', function(e) {
+  if (!e.target.classList || !e.target.classList.contains('digit-only')) return;
+  if (!e.ctrlKey && !e.metaKey && !e.altKey && e.key.length === 1 && !/^\d$/.test(e.key)) {
+    e.preventDefault();
+  }
+});
+document.addEventListener('input', function(e) {
+  const el = e.target;
+  if (!el.classList || !el.classList.contains('digit-only')) return;
+  const max = parseInt(el.getAttribute('maxlength') || '0', 10);
+  let digits = el.value.replace(/\D/g, '');
+  if (max) digits = digits.slice(0, max);
+  if (el.value !== digits) el.value = digits;
+});
 document.addEventListener('keydown', function(e) {
   if (!e.target.classList || !e.target.classList.contains('vnd-input')) return;
   const el = e.target;

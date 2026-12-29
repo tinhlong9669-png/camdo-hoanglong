@@ -437,8 +437,8 @@
     <div class="small fw-bold mb-1">Xác minh tra cứu hợp đồng</div>
     <div class="row g-1">
       <div class="col-4"><input id="vMaHd" class="form-control form-control-sm" placeholder="Mã HĐ"></div>
-      <div class="col-4"><input id="vSdt" class="form-control form-control-sm" placeholder="SĐT"></div>
-      <div class="col-4"><input id="vCccd" class="form-control form-control-sm" placeholder="4 số CCCD" maxlength="4"></div>
+      <div class="col-4"><input id="vSdt" class="form-control form-control-sm digit-only" placeholder="SĐT" inputmode="tel" maxlength="11"></div>
+      <div class="col-4"><input id="vCccd" class="form-control form-control-sm digit-only" placeholder="4 số CCCD" inputmode="numeric" maxlength="4"></div>
     </div>
     <div class="d-flex gap-1 mt-1">
       <button class="btn btn-sm btn-primary flex-fill" onclick="submitVerify()">Xác minh</button>
@@ -462,6 +462,15 @@
 <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
 <script>
 const csrfToken = '{{ csrf_token }}';
+
+document.addEventListener('input', function(e) {
+  const el = e.target;
+  if (!el.classList || !el.classList.contains('digit-only')) return;
+  const max = parseInt(el.getAttribute('maxlength') || '0', 10);
+  let digits = el.value.replace(/\D/g, '');
+  if (max) digits = digits.slice(0, max);
+  if (el.value !== digits) el.value = digits;
+});
 
 function selectEstType(keyword) {
   const sel = document.getElementById('estLoai');
