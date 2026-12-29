@@ -7,7 +7,12 @@ from django.utils import timezone
 from core.models import NhanVien
 from pawn.models import GoiLai, KhachHang, LoaiTaiSan, TaiSan
 from pawn.services import lap_hop_dong_cam
-from support.ai_service import kiem_tra_xac_minh_hop_dong, process_customer_message, tool_uoc_tinh_vay
+from support.ai_service import (
+    kiem_tra_xac_minh_hop_dong,
+    process_customer_message,
+    tool_tinh_chi_phi_cam_do,
+    tool_uoc_tinh_vay,
+)
 from support.models import CauHoiThuongGap, HoiThoai
 
 
@@ -76,3 +81,9 @@ class SupportAITests(TestCase):
         est = tool_uoc_tinh_vay('điện thoại', 20000000, 30)
         self.assertEqual(est['ty_le_cho_vay_phan_tram'], 75.0)
         self.assertEqual(est['han_muc_du_kien_vnd'], 15000000)
+        self.assertEqual(est['tong_lai_va_phi_du_kien_vnd'], 600000)
+
+        cp10 = tool_tinh_chi_phi_cam_do(10000000, 30)
+        self.assertEqual(cp10['tong_lai_va_phi_thuc_dong_vnd'], 400000)
+        res_lai_10 = process_customer_message(self.ht, 'cầm 10tr lãi suất bao nhiêu')
+        self.assertIn('400,000', res_lai_10['reply'])

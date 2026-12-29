@@ -54,7 +54,7 @@ CCCD_ATTRS = {
     'title': 'CCCD phải gồm đúng 12 chữ số',
 }
 SDT_ATTRS = {
-    'inputmode': 'tel',
+    'inputmode': 'numeric',
     'maxlength': '11',
     'pattern': r'0\d{8,10}',
     'class': 'form-control digit-only',

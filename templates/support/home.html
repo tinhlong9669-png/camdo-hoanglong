@@ -437,8 +437,8 @@
     <div class="small fw-bold mb-1">Xác minh tra cứu hợp đồng</div>
     <div class="row g-1">
       <div class="col-4"><input id="vMaHd" class="form-control form-control-sm" placeholder="Mã HĐ"></div>
-      <div class="col-4"><input id="vSdt" class="form-control form-control-sm digit-only" placeholder="SĐT" inputmode="tel" maxlength="11"></div>
-      <div class="col-4"><input id="vCccd" class="form-control form-control-sm digit-only" placeholder="4 số CCCD" inputmode="numeric" maxlength="4"></div>
+      <div class="col-4"><input id="vSdt" class="form-control form-control-sm digit-only" placeholder="SĐT" inputmode="numeric" pattern="[0-9]*" maxlength="11"></div>
+      <div class="col-4"><input id="vCccd" class="form-control form-control-sm digit-only" placeholder="4 số CCCD" inputmode="numeric" pattern="[0-9]*" maxlength="4"></div>
     </div>
     <div class="d-flex gap-1 mt-1">
       <button class="btn btn-sm btn-primary flex-fill" onclick="submitVerify()">Xác minh</button>
@@ -463,13 +463,23 @@
 <script>
 const csrfToken = '{{ csrf_token }}';
 
-document.addEventListener('input', function(e) {
-  const el = e.target;
-  if (!el.classList || !el.classList.contains('digit-only')) return;
+function sanitizeDigitOnly(el) {
+  if (!el || !el.classList || !el.classList.contains('digit-only')) return;
   const max = parseInt(el.getAttribute('maxlength') || '0', 10);
-  let digits = el.value.replace(/\D/g, '');
+  let digits = (el.value || '').replace(/\D/g, '');
   if (max) digits = digits.slice(0, max);
   if (el.value !== digits) el.value = digits;
+}
+document.addEventListener('beforeinput', function(e) {
+  if (!e.target.classList || !e.target.classList.contains('digit-only')) return;
+  if (e.data && /\D/.test(e.data) && e.inputType !== 'insertFromPaste') e.preventDefault();
+});
+document.addEventListener('keydown', function(e) {
+  if (!e.target.classList || !e.target.classList.contains('digit-only')) return;
+  if (!e.ctrlKey && !e.metaKey && !e.altKey && e.key.length === 1 && !/^\d$/.test(e.key)) e.preventDefault();
+});
+['input', 'compositionend', 'change'].forEach(evt => {
+  document.addEventListener(evt, function(e) { sanitizeDigitOnly(e.target); });
 });
 
 function selectEstType(keyword) {

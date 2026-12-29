@@ -3,6 +3,8 @@ from django.contrib import admin
 from django.contrib.auth.models import Group, User
 
 from core.models import NhanVien
+from pawn.forms import SDT_ATTRS
+from pawn.models import sdt_validator
 
 
 class NhanVienAddForm(forms.ModelForm):
@@ -19,6 +21,13 @@ class NhanVienAddForm(forms.ModelForm):
     class Meta:
         model = NhanVien
         fields = ['ho_ten', 'so_dien_thoai', 'chuc_vu', 'trang_thai', 'ngay_vao_lam']
+        widgets = {'so_dien_thoai': forms.TextInput(attrs=SDT_ATTRS)}
+
+    def clean_so_dien_thoai(self):
+        sdt = (self.cleaned_data.get('so_dien_thoai') or '').strip()
+        if sdt:
+            sdt_validator(sdt)
+        return sdt
 
     def clean_username(self):
         username = self.cleaned_data['username'].strip()

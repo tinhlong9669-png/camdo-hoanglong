@@ -6,7 +6,7 @@ from django.conf import settings
 from django.utils import timezone
 
 from pawn.models import GoiLai, HopDong, LoaiTaiSan
-from pawn.services import tinh_phi_quan_ly_goi_y, tinh_tien_lai, uoc_tinh_khoan_vay
+from pawn.services import round_vnd, tinh_phi_quan_ly_goi_y, tinh_tien_lai, uoc_tinh_khoan_vay
 from support.models import CauHoiThuongGap, HoiThoai, TinNhan
 
 
@@ -21,18 +21,33 @@ def _strip_accents(text: str) -> str:
 
 
 def tool_lay_thong_tin_lai_suat_va_thu_tuc() -> dict:
-    """Hàm cho AI (function calling) lấy gói lãi và loại tài sản thực tế từ DB."""
-    gois = list(GoiLai.objects.filter(dang_su_dung=True).values('ten_goi', 'lai_suat_thang', 'ky_han_ngay'))
+    """Hàm cho AI (function calling) lấy biểu phí trọn gói (lãi + phí theo 5 bậc ngày) và loại tài sản từ DB."""
     loais = list(LoaiTaiSan.objects.values('ten_loai', 'ty_le_cho_vay'))
     return {
-        'goi_lai': [
-            {
-                'ten_goi': g['ten_goi'],
-                'lai_suat_thang_phan_tram': float(g['lai_suat_thang']),
-                'ky_han_ngay': g['ky_han_ngay'],
-            }
-            for g in gois
-        ],
+        'bieu_phi_tron_goi_theo_khoan_vay': {
+            'tu_10_trieu_tro_len': {
+                'tong_lai_va_phi_thang': '4,0%/tháng (gồm lãi vay cơ bản 1,60%/tháng tuân thủ Điều 468 BLDS 2015 + phí quản lý, thẩm định & bảo quản 2,40%/tháng)',
+                'vi_du_vay_10_trieu_30_ngay': '400.000 VNĐ/tháng (tổng tiền tất toán 10.400.000 VNĐ)',
+                '5_bac_ngay': {
+                    '1_den_3_ngay': '1,0% (VD vay 10 triệu chỉ đóng 100.000 VNĐ)',
+                    '4_den_7_ngay': '1,5% (VD vay 10 triệu đóng 150.000 VNĐ)',
+                    '8_den_15_ngay': '2,5% (VD vay 10 triệu đóng 250.000 VNĐ)',
+                    '16_den_23_ngay': '3,5% (VD vay 10 triệu đóng 350.000 VNĐ)',
+                    '24_den_30_ngay': '4,0% (VD vay 10 triệu đóng 400.000 VNĐ)',
+                },
+            },
+            'duoi_10_trieu': {
+                'tong_lai_va_phi_thang': '4,4%/tháng (gồm lãi vay cơ bản 1,60%/tháng + phí quản lý, thẩm định & bảo quản 2,80%/tháng)',
+                'vi_du_vay_5_trieu_30_ngay': '220.000 VNĐ/tháng (tổng tiền tất toán 5.220.000 VNĐ)',
+                '5_bac_ngay': {
+                    '1_den_3_ngay': '1,1%',
+                    '4_den_7_ngay': '1,65%',
+                    '8_den_15_ngay': '2,75%',
+                    '16_den_23_ngay': '3,85%',
+                    '24_den_30_ngay': '4,4%',
+                },
+            },
+        },
         'loai_tai_san': [
             {'ten_loai': l['ten_loai'], 'ty_le_cho_vay_phan_tram': float(l['ty_le_cho_vay'])}
             for l in loais
@@ -41,15 +56,30 @@ def tool_lay_thong_tin_lai_suat_va_thu_tuc() -> dict:
         'hotline': '0944006013',
         'gio_mo_cua': '08:00 - 20:00 tất cả các ngày trong tuần (kể cả Thứ 7, CN).',
         'giay_to_can_thiet': 'CCCD gắn chip bản gốc còn hiệu lực và giấy tờ chứng minh sở hữu tài sản (nếu có).',
-        'quy_dinh_lai_va_phi': (
-            'Lãi suất cơ bản tối đa 1.60%/tháng (tuân thủ trần 20%/năm). '
-            'Tổng lãi + phí quản lý & thẩm định: khoản vay từ 10 triệu trở lên là 4.0%/tháng; dưới 10 triệu là 4.4%/tháng.'
-        ),
+        'luu_y_tu_van': 'Khi báo khách hàng, LUÔN báo TỔNG LÃI + PHÍ trọn gói thực đóng (4,0%/tháng cho khoản vay >= 10 triệu; 4,4%/tháng cho khoản vay < 10 triệu, chia 5 bậc ngày). Không báo riêng 1,6% tránh khách hiểu lầm.',
+    }
+
+
+def tool_tinh_chi_phi_cam_do(so_tien_vay_vnd: float, so_ngay: int = 30) -> dict:
+    """Hàm cho AI tính chính xác tổng tiền lãi + phí thực đóng khi khách hỏi 'cầm X triệu lãi bao nhiêu'."""
+    so_ngay = max(int(so_ngay or 30), 1)
+    tien_vay = Decimal(str(so_tien_vay_vnd))
+    lai_co_ban = round_vnd(tien_vay * Decimal('1.60') / Decimal('100') * Decimal(so_ngay) / Decimal('30'))
+    phi_ql = tinh_phi_quan_ly_goi_y(tien_vay, lai_co_ban, so_ngay)
+    tong_chi_phi = lai_co_ban + phi_ql
+    muc_thang = '4,0%/tháng (khoản vay từ 10 triệu trở lên)' if tien_vay >= Decimal('10000000') else '4,4%/tháng (khoản vay dưới 10 triệu)'
+    return {
+        'so_tien_vay_vnd': int(tien_vay),
+        'so_ngay': so_ngay,
+        'goi_ap_dung': muc_thang,
+        'tong_lai_va_phi_thuc_dong_vnd': int(tong_chi_phi),
+        'tong_tien_chuoc_du_kien_vnd': int(tien_vay + tong_chi_phi),
+        'luu_y': 'Tổng chi phí trên đã bao gồm trọn gói lãi vay cơ bản (<= 1,60%/tháng theo BLDS 2015) và phí quản lý, thẩm định, bảo quản kho an toàn.',
     }
 
 
 def tool_uoc_tinh_vay(ten_loai_tai_san: str, gia_tri_tai_san_vnd: float, so_ngay: int = 30) -> dict:
-    """Hàm cho AI (function calling) ước tính khoản vay theo loại tài sản trong DB."""
+    """Hàm cho AI (function calling) ước tính khoản vay và tổng lãi + phí theo giá trị tài sản."""
     norm_query = _strip_accents(ten_loai_tai_san or '')
     loai = _detect_asset_type(norm_query)
     if not loai and norm_query:
@@ -60,7 +90,7 @@ def tool_uoc_tinh_vay(ten_loai_tai_san: str, gia_tri_tai_san_vnd: float, so_ngay
                 break
     if not loai:
         loai = LoaiTaiSan.objects.first()
-    goi = GoiLai.objects.filter(dang_su_dung=True).order_by('lai_suat_thang').first()
+    goi = GoiLai.objects.filter(dang_su_dung=True).order_by('-lai_suat_thang').first()
     if not loai or not goi:
         return {'loi': 'Chưa cấu hình loại tài sản hoặc gói lãi trong hệ thống.'}
 
@@ -70,14 +100,19 @@ def tool_uoc_tinh_vay(ten_loai_tai_san: str, gia_tri_tai_san_vnd: float, so_ngay
         lai_suat_thang=goi.lai_suat_thang,
         so_ngay=so_ngay,
     )
+    han_muc = res['han_muc_du_kien']
+    phi_ql = tinh_phi_quan_ly_goi_y(han_muc, res['lai_du_kien'], res['so_ngay'])
+    tong_lai_phi = res['lai_du_kien'] + phi_ql
+    muc_tron_goi = '4,0%/tháng' if han_muc >= Decimal('10000000') else '4,4%/tháng'
     return {
         'loai_tai_san': loai.ten_loai,
         'ty_le_cho_vay_phan_tram': float(loai.ty_le_cho_vay),
-        'han_muc_du_kien_vnd': int(res['han_muc_du_kien']),
-        'lai_du_kien_vnd': int(res['lai_du_kien']),
-        'lai_suat_thang_phan_tram': float(res['lai_suat_thang']),
+        'han_muc_du_kien_vnd': int(han_muc),
+        'muc_tron_goi_ap_dung': muc_tron_goi,
+        'tong_lai_va_phi_du_kien_vnd': int(tong_lai_phi),
+        'tong_tien_tat_toan_du_kien_vnd': int(han_muc + tong_lai_phi),
         'so_ngay': res['so_ngay'],
-        'luu_y': 'Đây chỉ là ước tính tham khảo; giá định giá chính thức do nhân viên cửa hàng kiểm tra thực tế.',
+        'luu_y': 'Tổng chi phí đã gồm lãi cơ bản + phí quản lý/bảo quản. Giá định giá chính thức do nhân viên cửa hàng kiểm tra thực tế.',
     }
 
 
@@ -171,10 +206,24 @@ def fallback_keyword_reply(user_text: str, hoi_thoai: HoiThoai | None = None) ->
             'show_verify_form': False,
         }
 
-    # AI-03 ở chế độ dự phòng: ước tính khoản vay (hỗ trợ cả câu trả lời nối tiếp như "chac 15tr")
+    # AI-03 ở chế độ dự phòng: tính chi phí cầm số tiền cụ thể hoặc ước tính khoản vay theo tài sản
     loai_ts = _detect_asset_type(norm)
     gia_tri = _extract_vnd_amount(norm)
+    hoi_lai = any(k in norm for k in ['lai suat', 'tien lai', 'dong lai', 'phi', 'bao nhieu tien lai'])
     hoi_vay = any(k in norm for k in ['cam duoc', 'vay duoc', 'uoc tinh', 'dinh gia', 'bao nhieu', 'nhieu', 'bn'])
+
+    if gia_tri and not loai_ts and hoi_lai:
+        cp = tool_tinh_chi_phi_cam_do(float(gia_tri), 30)
+        return {
+            'reply': (
+                f'Với khoản cầm **{cp["so_tien_vay_vnd"]:,} VNĐ** trong 30 ngày ({cp["goi_ap_dung"]}):\n'
+                f'- Tổng lãi & phí trọn gói: **{cp["tong_lai_va_phi_thuc_dong_vnd"]:,} VNĐ**\n'
+                f'- Tổng tiền tất toán dự kiến: **{cp["tong_tien_chuoc_du_kien_vnd"]:,} VNĐ**\n'
+                '(Nếu chuộc sớm được giảm theo 5 bậc ngày: 1–3 ngày, 4–7 ngày, 8–15 ngày, 16–23 ngày, 24–30 ngày).'
+            ),
+            'transfer_staff': False,
+            'show_verify_form': False,
+        }
 
     if gia_tri and not loai_ts and hoi_thoai is not None:
         prev_msgs = hoi_thoai.tin_nhans.order_by('-id')[:6]
@@ -193,7 +242,7 @@ def fallback_keyword_reply(user_text: str, hoi_thoai: HoiThoai | None = None) ->
                 'reply': (
                     f'Ước tính cho {est["loai_tai_san"]} (tỷ lệ cho vay {est["ty_le_cho_vay_phan_tram"]}%):\n'
                     f'- Số tiền vay dự kiến: {est["han_muc_du_kien_vnd"]:,} VNĐ\n'
-                    f'- Tiền lãi dự kiến (30 ngày, {est["lai_suat_thang_phan_tram"]}%/tháng): {est["lai_du_kien_vnd"]:,} VNĐ\n'
+                    f'- Tổng lãi & phí dự kiến (30 ngày, mức {est["muc_tron_goi_ap_dung"]}): {est["tong_lai_va_phi_du_kien_vnd"]:,} VNĐ\n'
                     f'Lưu ý: Giá định giá chính thức sẽ do nhân viên cửa hàng kiểm tra thực tế.'
                 ),
                 'transfer_staff': False,
@@ -293,12 +342,16 @@ def process_customer_message(hoi_thoai: HoiThoai, user_text: str) -> dict:
 
             client = genai.Client(api_key=api_key, http_options={'timeout': settings.AI_TIMEOUT_SECONDS * 1000})
             system_prompt = (
-                'Bạn là trợ lý AI chăm sóc khách hàng của Cửa hàng Cầm đồ Hoàng Long. '
-                'Trả lời ngắn gọn, lịch sự bằng tiếng Việt. '
-                'Luôn gọi hàm để lấy số liệu lãi suất, hạn mức từ CSDL, tuyệt đối không tự bịa số liệu. '
-                'Khi ước tính khoản vay, luôn nhắc giá định giá chính thức do nhân viên cửa hàng quyết định. '
-                'Nếu khách hỏi ngoài phạm vi cầm đồ hoặc bạn không biết, hãy nói không biết và đề nghị gặp nhân viên. '
-                'Không bao giờ yêu cầu khách gửi số CCCD đầy đủ hay mật khẩu trong đoạn chat.'
+                'Bạn là trợ lý AI chăm sóc khách hàng của Cửa hàng Cầm đồ Hoàng Long (02 Đường A2, KDC 91B, P. Ninh Kiều, TP. Cần Thơ). '
+                'Trả lời ngắn gọn, rõ ràng, lịch sự bằng tiếng Việt. '
+                'QUY TẮC LÃI & PHÍ BẮT BUỘC: '
+                '1) Khi khách hỏi lãi suất chung hoặc hỏi "cầm X triệu lãi bao nhiêu", LUÔN gọi hàm tool_tinh_chi_phi_cam_do hoặc tool_lay_thong_tin_lai_suat_va_thu_tuc. '
+                '2) LUÔN báo cho khách TỔNG CHI PHÍ TRỌN GÓI thực đóng (đã gộp lãi vay cơ bản <= 1,60%/tháng theo Điều 468 BLDS 2015 + phí quản lý, thẩm định & bảo quản): '
+                'khoản vay từ 10.000.000 đ trở lên là 4,0%/tháng (ví dụ cầm 10 triệu trong 30 ngày tổng lãi & phí là 400.000 đ; chia 5 bậc ngày: 1-3 ngày 1,0%, 4-7 ngày 1,5%, 8-15 ngày 2,5%, 16-23 ngày 3,5%, 24-30 ngày 4,0%); '
+                'khoản vay dưới 10.000.000 đ là 4,4%/tháng (chia 5 bậc ngày: 1-3 ngày 1,1%, 4-7 ngày 1,65%, 8-15 ngày 2,75%, 16-23 ngày 3,85%, 24-30 ngày 4,4%). '
+                'TUYỆT ĐỐI KHÔNG bao giờ chỉ báo riêng 1,6% hay 160.000 đ cho 10 triệu vì sẽ làm khách hiểu nhầm số tiền thực tế phải thanh toán. '
+                '3) Khi ước tính giá trị tài sản (tool_uoc_tinh_vay), luôn nhắc giá định giá chính thức do nhân viên cửa hàng kiểm tra thực tế quyết định. '
+                '4) Nếu khách hỏi ngoài phạm vi cầm đồ, hãy lịch sự từ chối và đề nghị bấm "Gặp nhân viên". Không bao giờ yêu cầu khách gửi số CCCD đầy đủ hay mật khẩu trong đoạn chat.'
             )
             recent_history = list(hoi_thoai.tin_nhans.order_by('-id')[:8])[::-1]
             history_lines = [
@@ -312,8 +365,8 @@ def process_customer_message(hoi_thoai: HoiThoai, user_text: str) -> dict:
                 contents=prompt_with_context,
                 config=types.GenerateContentConfig(
                     system_instruction=system_prompt,
-                    tools=[tool_lay_thong_tin_lai_suat_va_thu_tuc, tool_uoc_tinh_vay],
-                    temperature=0.3,
+                    tools=[tool_lay_thong_tin_lai_suat_va_thu_tuc, tool_tinh_chi_phi_cam_do, tool_uoc_tinh_vay],
+                    temperature=0.2,
                 ),
             )
             ai_text = (response.text or '').strip()
