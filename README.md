@@ -12,9 +12,10 @@
 - **Trợ lý AI CSKH:** Google Gemini API (`google-genai`, Function Calling) + Chế độ dự phòng thông minh theo từ khóa (`CauHoiThuongGap`).
 - **DevOps & Triển khai:** GitHub + GitHub Actions CI/CD + Docker / Docker Hub + Render Blueprint (`render.yaml`).
 
-## Tài khoản demo (sau khi chạy `seed_data`)
-- **Quản lý:** `quanly` / `QuanLy@12345`
-- **Nhân viên:** `nhanvien` / `NhanVien@12345`
+## Phân quyền hệ thống
+- **Quản lý (`QuanLy`):** Toàn quyền nghiệp vụ, duyệt thanh lý tài sản quá hạn, xem báo cáo doanh thu, cấu hình gói lãi / danh mục tài sản, quản lý nhân viên và sao lưu CSDL.
+- **Nhân viên (`NhanVien`):** Quản lý khách hàng, lập hợp đồng cầm đồ, thu lãi/gia hạn, chuộc đồ, in hợp đồng PDF/QR và trực hàng chờ chat CSKH.
+- *(Mật khẩu tài khoản khởi tạo được cấu hình riêng qua biến môi trường `DEMO_MANAGER_PASSWORD` và `DEMO_STAFF_PASSWORD` trong file `.env` hoặc trên bảng điều khiển Render, không lưu công khai trong mã nguồn).*
 
 ---
 

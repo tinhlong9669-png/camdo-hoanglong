@@ -1,5 +1,7 @@
 from datetime import timedelta
 from decimal import Decimal
+import os
+import secrets
 
 from django.contrib.auth.models import Group, User
 from django.core.management.base import BaseCommand
@@ -82,10 +84,13 @@ class Command(BaseCommand):
         grp_ql, _ = Group.objects.get_or_create(name='QuanLy')
         grp_nv, _ = Group.objects.get_or_create(name='NhanVien')
 
+        ql_password = os.getenv('DEMO_MANAGER_PASSWORD', '').strip()
+        nv_password = os.getenv('DEMO_STAFF_PASSWORD', '').strip()
+
         # Tài khoản Quản lý
         u_ql, created = User.objects.get_or_create(username='quanly')
-        if created:
-            u_ql.set_password('QuanLy@12345')
+        if created or ql_password:
+            u_ql.set_password(ql_password or secrets.token_urlsafe(12))
             u_ql.is_staff = True
             u_ql.is_superuser = True
             u_ql.save()
@@ -101,8 +106,8 @@ class Command(BaseCommand):
 
         # Tài khoản Nhân viên
         u_nv, created = User.objects.get_or_create(username='nhanvien')
-        if created:
-            u_nv.set_password('NhanVien@12345')
+        if created or nv_password:
+            u_nv.set_password(nv_password or secrets.token_urlsafe(12))
             u_nv.save()
         u_nv.groups.add(grp_nv)
         nv_staff, _ = NhanVien.objects.get_or_create(
@@ -259,5 +264,3 @@ class Command(BaseCommand):
             )
 
         self.stdout.write(self.style.SUCCESS('Đã khởi tạo dữ liệu mẫu Cần Thơ (23 KH, 23 HĐ) thành công!'))
-        self.stdout.write('Tài khoản Quản lý : quanly / QuanLy@12345')
-        self.stdout.write('Tài khoản Nhân viên: nhanvien / NhanVien@12345')

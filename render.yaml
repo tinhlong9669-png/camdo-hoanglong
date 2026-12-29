@@ -18,5 +18,9 @@ services:
         value: "gemini-3.5-flash-lite"
       - key: GEMINI_API_KEY
         sync: false
+      - key: DEMO_MANAGER_PASSWORD
+        sync: false
+      - key: DEMO_STAFF_PASSWORD
+        sync: false
       - key: PAWNSHOP_LIQUIDATION_OVERDUE_DAYS
         value: "7"
