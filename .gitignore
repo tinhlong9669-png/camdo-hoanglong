@@ -7,6 +7,7 @@ db.sqlite3-wal
 db.sqlite3-shm
 data/
 staticfiles/
+tools/
 .env
 media/
 *.log

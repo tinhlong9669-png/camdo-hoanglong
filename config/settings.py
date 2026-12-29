@@ -39,16 +39,18 @@ _IS_CLOUD = bool(
 )
 DEBUG = os.getenv('DEBUG', 'False' if _IS_CLOUD else 'True').lower() in ('1', 'true', 'yes')
 
-_default_hosts = '127.0.0.1,localhost,camdohoanglong.vn,.onrender.com,.hf.space,.pythonanywhere.com'
+_default_hosts = '127.0.0.1,localhost,camdohoanglong.vn,.onrender.com,.hf.space,.pythonanywhere.com,.trycloudflare.com'
 ALLOWED_HOSTS = [
     h.strip() for h in os.getenv('ALLOWED_HOSTS', _default_hosts).split(',') if h.strip()
 ]
+if DEBUG and '*' not in ALLOWED_HOSTS:
+    ALLOWED_HOSTS.append('*')
 for _host_env in ('RENDER_EXTERNAL_HOSTNAME', 'SPACE_HOST'):
     _ext_host = os.getenv(_host_env, '').strip()
     if _ext_host and _ext_host not in ALLOWED_HOSTS:
         ALLOWED_HOSTS.append(_ext_host)
 
-_default_csrf = 'https://*.onrender.com,https://*.hf.space,https://huggingface.co,https://*.pythonanywhere.com,https://camdohoanglong.vn'
+_default_csrf = 'https://*.onrender.com,https://*.hf.space,https://huggingface.co,https://*.pythonanywhere.com,https://*.trycloudflare.com,https://camdohoanglong.vn'
 CSRF_TRUSTED_ORIGINS = [
     o.strip() for o in os.getenv('CSRF_TRUSTED_ORIGINS', _default_csrf).split(',') if o.strip()
 ]
