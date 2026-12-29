@@ -30,32 +30,42 @@ SECRET_KEY = os.getenv(
 )
 
 # SECURITY WARNING: don't run with debug turned on in production!
-DEBUG = os.getenv('DEBUG', 'True').lower() in ('1', 'true', 'yes')
+_IS_CLOUD = bool(os.getenv('RENDER') or os.getenv('RENDER_EXTERNAL_HOSTNAME') or os.getenv('SPACE_ID'))
+DEBUG = os.getenv('DEBUG', 'False' if _IS_CLOUD else 'True').lower() in ('1', 'true', 'yes')
 
-_default_hosts = '127.0.0.1,localhost,camdohoanglong.vn,.onrender.com'
+_default_hosts = '127.0.0.1,localhost,camdohoanglong.vn,.onrender.com,.hf.space'
 ALLOWED_HOSTS = [
     h.strip() for h in os.getenv('ALLOWED_HOSTS', _default_hosts).split(',') if h.strip()
 ]
-RENDER_EXTERNAL_HOSTNAME = os.getenv('RENDER_EXTERNAL_HOSTNAME', '').strip()
-if RENDER_EXTERNAL_HOSTNAME and RENDER_EXTERNAL_HOSTNAME not in ALLOWED_HOSTS:
-    ALLOWED_HOSTS.append(RENDER_EXTERNAL_HOSTNAME)
+for _host_env in ('RENDER_EXTERNAL_HOSTNAME', 'SPACE_HOST'):
+    _ext_host = os.getenv(_host_env, '').strip()
+    if _ext_host and _ext_host not in ALLOWED_HOSTS:
+        ALLOWED_HOSTS.append(_ext_host)
 
-_default_csrf = 'https://*.onrender.com,https://camdohoanglong.vn'
+_default_csrf = 'https://*.onrender.com,https://*.hf.space,https://huggingface.co,https://camdohoanglong.vn'
 CSRF_TRUSTED_ORIGINS = [
     o.strip() for o in os.getenv('CSRF_TRUSTED_ORIGINS', _default_csrf).split(',') if o.strip()
 ]
-if RENDER_EXTERNAL_HOSTNAME:
-    _render_origin = f'https://{RENDER_EXTERNAL_HOSTNAME}'
-    if _render_origin not in CSRF_TRUSTED_ORIGINS:
-        CSRF_TRUSTED_ORIGINS.append(_render_origin)
+for _host_env in ('RENDER_EXTERNAL_HOSTNAME', 'SPACE_HOST'):
+    _ext_host = os.getenv(_host_env, '').strip()
+    if _ext_host:
+        _origin = f'https://{_ext_host}'
+        if _origin not in CSRF_TRUSTED_ORIGINS:
+            CSRF_TRUSTED_ORIGINS.append(_origin)
 
+IS_HF_SPACE = bool(os.getenv('SPACE_ID'))
 SECURE_PROXY_SSL_HEADER = ('HTTP_X_FORWARDED_PROTO', 'https')
 USE_HTTPS = os.getenv(
     'USE_HTTPS',
-    'True' if (os.getenv('RENDER') or RENDER_EXTERNAL_HOSTNAME) else 'False',
+    'True' if (os.getenv('RENDER') or os.getenv('RENDER_EXTERNAL_HOSTNAME') or IS_HF_SPACE) else 'False',
 ).lower() in ('1', 'true', 'yes')
 
-if not DEBUG and USE_HTTPS:
+if IS_HF_SPACE:
+    SESSION_COOKIE_SECURE = True
+    CSRF_COOKIE_SECURE = True
+    SESSION_COOKIE_SAMESITE = 'None'
+    CSRF_COOKIE_SAMESITE = 'None'
+elif not DEBUG and USE_HTTPS:
     SECURE_HSTS_SECONDS = 31536000
     SECURE_HSTS_INCLUDE_SUBDOMAINS = True
     SECURE_SSL_REDIRECT = True
@@ -87,7 +97,9 @@ MIDDLEWARE = [
     'django.middleware.csrf.CsrfViewMiddleware',
     'django.contrib.auth.middleware.AuthenticationMiddleware',
     'django.contrib.messages.middleware.MessageMiddleware',
-    'django.middleware.clickjacking.XFrameOptionsMiddleware',
+    *([
+        'django.middleware.clickjacking.XFrameOptionsMiddleware'
+    ] if not IS_HF_SPACE else []),
 ]
 
 ROOT_URLCONF = 'config.urls'

@@ -3,6 +3,7 @@ FROM python:3.12-slim
 ENV PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1 \
     PIP_NO_CACHE_DIR=1 \
+    HOME=/home/appuser \
     PORT=8000 \
     SQLITE_PATH=/app/data/db.sqlite3 \
     MEDIA_ROOT=/app/media
@@ -25,7 +26,8 @@ RUN sed -i 's/\r$//' /app/entrypoint.sh \
     && mkdir -p /app/data /app/media /app/staticfiles \
     && SECRET_KEY=docker-build-collectstatic DEBUG=False python manage.py collectstatic --noinput \
     && useradd -m -u 1000 appuser \
-    && chown -R appuser:appuser /app
+    && chown -R appuser:appuser /app /home/appuser \
+    && chmod -R 775 /app/data /app/media /app/staticfiles
 
 USER appuser
 

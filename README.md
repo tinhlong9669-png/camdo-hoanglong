@@ -1,3 +1,13 @@
+---
+title: Cam Do Hoang Long - AI CSKH
+emoji: 💎
+colorFrom: blue
+colorTo: indigo
+sdk: docker
+app_port: 8000
+pinned: false
+---
+
 # Website Quản Lý Cửa Hàng Cầm Đồ Hoàng Long — Tích Hợp AI CSKH
 
 Đồ án 2 — Chuyên ngành Công nghệ Thông tin.
