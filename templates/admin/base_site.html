@@ -16,9 +16,11 @@
 {% endblock %}
 
 {% block userlinks %}
+  {% if request.resolver_match.url_name != 'index' %}
   <a href="{% url 'admin:index' %}" style="background: #ffc107; color: #111827; padding: 4px 10px; border-radius: 4px; font-weight: 700; text-decoration: none; margin-right: 6px;">
     ← Quay lại Trang chủ Admin
   </a>
+  {% endif %}
   <a href="{% url 'core:dashboard' %}" style="background: #0ea5e9; color: #ffffff; padding: 4px 10px; border-radius: 4px; font-weight: 700; text-decoration: none; margin-right: 8px;">
     Về Trang Quản lý
   </a>
