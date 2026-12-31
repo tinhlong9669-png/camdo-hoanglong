@@ -1,0 +1,16 @@
+{% extends "admin/base.html" %}
+
+{% block title %}{% if subtitle %}{{ subtitle }} | {% endif %}{{ title }} | Cầm Đồ Hoàng Long Admin{% endblock %}
+
+{% block branding %}
+<div id="site-name">
+  <a href="{% url 'admin:index' %}">Quản trị CSDL — Cầm Đồ Hoàng Long</a>
+</div>
+{% endblock %}
+
+{% block userlinks %}
+  <a href="{% url 'core:dashboard' %}" style="background: #ffc107; color: #111827; padding: 4px 10px; border-radius: 4px; font-weight: 700; text-decoration: none; margin-right: 8px;">
+    ← Quay lại Trang Quản lý
+  </a>
+  {{ block.super }}
+{% endblock %}

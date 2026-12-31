@@ -109,6 +109,11 @@
           <button class="btn btn-outline-secondary d-md-none" type="button" data-bs-toggle="collapse" data-bs-target="#sidebarMenu">
             <i class="bi bi-list"></i>
           </button>
+          {% if request.resolver_match.url_name != 'dashboard' %}
+          <a href="{% url 'core:dashboard' %}" class="btn btn-sm btn-outline-secondary" title="Về Tổng quan">
+            <i class="bi bi-arrow-left me-1"></i>Tổng quan
+          </a>
+          {% endif %}
           <h4 class="mb-0 fw-semibold">{% block page_title %}Bảng điều khiển{% endblock %}</h4>
         </div>
         <div class="dropdown">
