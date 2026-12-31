@@ -1,7 +1,8 @@
 from decimal import Decimal
 
 from django.contrib.auth.models import Group, User
-from django.test import TestCase, override_settings
+from django.test import Client, TestCase, override_settings
+from django.urls import reverse
 from django.utils import timezone
 
 from core.models import NhanVien
@@ -87,3 +88,37 @@ class SupportAITests(TestCase):
         self.assertEqual(cp10['tong_lai_va_phi_thuc_dong_vnd'], 400000)
         res_lai_10 = process_customer_message(self.ht, 'cầm 10tr lãi suất bao nhiêu')
         self.assertIn('400,000', res_lai_10['reply'])
+
+    def test_trang_tra_cuu_khach_hang_va_vietqr(self):
+        client = Client(HTTP_HOST='127.0.0.1:8000')
+        self.assertEqual(client.get(reverse('support:tra_cuu')).status_code, 200)
+        # Chưa xác minh thì chặn ảnh VietQR (403)
+        self.assertEqual(client.get(reverse('support:tra_cuu_qr', args=[self.hd.pk])).status_code, 403)
+
+        resp = client.post(reverse('support:tra_cuu'), {
+            'ma_hop_dong': self.hd.ma_hop_dong,
+            'so_dien_thoai': '0911223344',
+            'cccd_4_so': '8888',
+        })
+        self.assertEqual(resp.status_code, 200)
+        self.assertContains(resp, self.hd.ma_hop_dong)
+        self.assertContains(resp, 'iPhone 15')
+
+        qr_resp = client.get(reverse('support:tra_cuu_qr', args=[self.hd.pk]) + '?loai=chuoc_do')
+        self.assertEqual(qr_resp.status_code, 200)
+        self.assertEqual(qr_resp['Content-Type'], 'image/png')
+
+        # Kiểm tra khóa sau 3 lần sai
+        c_fail = Client(HTTP_HOST='127.0.0.1:8000')
+        for _ in range(3):
+            c_fail.post(reverse('support:tra_cuu'), {
+                'ma_hop_dong': self.hd.ma_hop_dong,
+                'so_dien_thoai': '0911223344',
+                'cccd_4_so': '0000',
+            })
+        locked_resp = c_fail.post(reverse('support:tra_cuu'), {
+            'ma_hop_dong': self.hd.ma_hop_dong,
+            'so_dien_thoai': '0911223344',
+            'cccd_4_so': '8888',
+        })
+        self.assertContains(locked_resp, 'quá 3 lần')
