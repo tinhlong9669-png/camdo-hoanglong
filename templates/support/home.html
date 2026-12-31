@@ -459,9 +459,58 @@
   </div>
 </div>
 
+<!-- Hộp thoại Liên hệ Hotline / Zalo trên Máy tính -->
+<div class="modal fade" id="hotlineModal" tabindex="-1" aria-hidden="true">
+  <div class="modal-dialog modal-dialog-centered" style="max-width: 420px;">
+    <div class="modal-content border-0 shadow-lg rounded-4">
+      <div class="modal-header text-white border-0 rounded-top-4" style="background-color: #1e3a5f;">
+        <h5 class="modal-title fw-bold"><i class="bi bi-telephone-outbound-fill text-warning me-2"></i>Liên hệ Cầm Đồ Hoàng Long</h5>
+        <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Đóng"></button>
+      </div>
+      <div class="modal-body text-center p-4">
+        <div class="text-muted small mb-1">Hotline / Zalo hỗ trợ trực tiếp (08:00 – 20:00)</div>
+        <div class="display-6 fw-bold text-primary mb-3">0944.006.013</div>
+        <div class="d-grid gap-2">
+          <button type="button" class="btn btn-outline-primary fw-semibold" id="btnCopyPhoneHome" onclick="copyHotlineHome()">
+            <i class="bi bi-clipboard-check me-1"></i>Sao chép số điện thoại (0944006013)
+          </button>
+          <a href="https://zalo.me/0944006013" target="_blank" rel="noopener" class="btn btn-primary fw-semibold">
+            <i class="bi bi-chat-dots-fill me-1"></i>Nhắn tin / Gọi qua Zalo ngay
+          </a>
+          <button type="button" class="btn btn-warning fw-semibold" data-bs-dismiss="modal" onclick="toggleChat(true)">
+            <i class="bi bi-robot me-1"></i>Chat trực tuyến ngay trên Web
+          </button>
+        </div>
+        <div class="small text-muted mt-3">
+          <i class="bi bi-info-circle me-1"></i>Trên điện thoại di động, bấm vào số sẽ mở thẳng cuộc gọi đến <strong>0944.006.013</strong>.
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
 <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
 <script>
 const csrfToken = '{{ csrf_token }}';
+
+function copyHotlineHome() {
+  navigator.clipboard.writeText('0944006013');
+  const btn = document.getElementById('btnCopyPhoneHome');
+  btn.innerHTML = '<i class="bi bi-check-circle-fill me-1"></i>Đã sao chép: 0944006013';
+  btn.classList.replace('btn-outline-primary', 'btn-success');
+  setTimeout(() => {
+    btn.innerHTML = '<i class="bi bi-clipboard-check me-1"></i>Sao chép số điện thoại (0944006013)';
+    btn.classList.replace('btn-success', 'btn-outline-primary');
+  }, 2500);
+}
+document.querySelectorAll('a[href^="tel:"]').forEach(link => {
+  link.addEventListener('click', function(e) {
+    if (!/Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent || '')) {
+      e.preventDefault();
+      new bootstrap.Modal(document.getElementById('hotlineModal')).show();
+    }
+  });
+});
 
 function sanitizeDigitOnly(el) {
   if (!el || !el.classList || !el.classList.contains('digit-only')) return;
