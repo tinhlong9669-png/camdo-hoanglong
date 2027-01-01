@@ -8,12 +8,31 @@ if (-not (Test-Path $cfPath)) {
     Invoke-WebRequest -Uri "https://github.com/cloudflare/cloudflared/releases/latest/download/cloudflared-windows-amd64.exe" -OutFile $cfPath
 }
 
-Write-Host "==> [1/2] Khởi động Django Server trên 0.0.0.0:8000..." -ForegroundColor Green
-$djangoProc = Start-Process -FilePath ".\.venv\Scripts\python.exe" -ArgumentList "manage.py runserver 0.0.0.0:8000" -PassThru -NoNewWindow
+$pyExe = Join-Path $PSScriptRoot ".venv\Scripts\python.exe"
+if (-not (Test-Path $pyExe)) {
+    Write-Host "LOI: Khong tim thay $pyExe" -ForegroundColor Red
+    exit 1
+}
 
-Start-Sleep -Seconds 2
-Write-Host "==> [2/2] Đang mở đường dẫn HTTPS công khai cho điện thoại (nhấn Ctrl+C để tắt)..." -ForegroundColor Yellow
-Write-Host "    (Tìm dòng có dạng https://xxxx-xxxx.trycloudflare.com bên dưới để mở trên điện thoại)" -ForegroundColor Cyan
+# Tự động tắt tiến trình cũ bị kẹt trên cổng 8000 (nếu có) để tránh lỗi 502 Bad Gateway
+$oldConns = Get-NetTCPConnection -LocalPort 8000 -State Listen -ErrorAction SilentlyContinue
+if ($oldConns) {
+    foreach ($pid8000 in ($oldConns.OwningProcess | Select-Object -Unique)) {
+        Stop-Process -Id $pid8000 -Force -ErrorAction SilentlyContinue
+    }
+    Start-Sleep -Seconds 1
+}
+
+Write-Host "==> [1/2] Đang khởi động Django Server ngầm trên 127.0.0.1:8000..." -ForegroundColor Green
+$djangoProc = Start-Process -FilePath $pyExe -ArgumentList "manage.py runserver 127.0.0.1:8000 --noreload" -WorkingDirectory $PSScriptRoot -PassThru -WindowStyle Hidden
+
+Start-Sleep -Seconds 4
+if ($djangoProc.HasExited) {
+    Write-Host "LOI: Django Server bi tat dot ngot." -ForegroundColor Red
+    exit 1
+}
+
+Write-Host "==> [2/2] Đang mở đường dẫn HTTPS công khai (chờ 3-5 giây sẽ hiện link https://...trycloudflare.com)..." -ForegroundColor Yellow
 try {
     & $cfPath tunnel --protocol http2 --no-autoupdate --url http://127.0.0.1:8000
 } finally {
