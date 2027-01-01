@@ -204,6 +204,68 @@ def tra_cuu_qr_thanh_toan(request, pk):
 
 
 @require_POST
+def tra_cuu_bao_chuyen_khoan(request, pk):
+    """Khách hàng bấm báo đã chuyển khoản VietQR từ trang /tra-cuu/ -> đẩy vào hàng chờ nhân viên."""
+    verified_ids = request.session.get('tra_cuu_verified_ids', [])
+    if pk not in verified_ids:
+        return JsonResponse({'ok': False, 'error': 'Chưa xác minh quyền tra cứu hợp đồng.'}, status=403)
+
+    hd = get_object_or_404(HopDong.objects.select_related('khach_hang'), pk=pk)
+    if not hd.is_active:
+        return JsonResponse({'ok': False, 'error': 'Hợp đồng này đã kết thúc.'}, status=400)
+
+    try:
+        payload = json.loads(request.body.decode('utf-8')) if request.body else {}
+    except Exception:
+        payload = {}
+    loai = (payload.get('loai') or request.POST.get('loai') or 'dong_lai').strip()
+    if loai not in ('dong_lai', 'chuoc_do'):
+        loai = 'dong_lai'
+
+    tien_lai, so_ngay = tinh_tien_lai(hd.so_tien_vay, hd.lai_suat_chot, hd.ngay_tinh_lai_cuoi)
+    phi_ql = tinh_phi_quan_ly_goi_y(hd.so_tien_vay, tien_lai, so_ngay)
+    if loai == 'chuoc_do':
+        so_tien = int(hd.so_tien_vay + tien_lai + phi_ql)
+        noi_dung_ck = f'{hd.ma_hop_dong} CHUOC DO'
+        ten_loai = 'Chuộc đồ (tất toán)'
+    else:
+        so_tien = int(tien_lai + phi_ql)
+        noi_dung_ck = f'{hd.ma_hop_dong} DONG LAI'
+        ten_loai = 'Đóng lãi / gia hạn'
+
+    so_tien_fmt = f'{so_tien:,}'.replace(',', '.')
+    dedup_key = f'bao_ck:{hd.pk}:{loai}'
+    reply_msg = (
+        f'Đã gửi thông báo chuyển khoản {ten_loai} ({so_tien_fmt} đ — nội dung "{noi_dung_ck}") '
+        f'vào hàng chờ nhân viên trực. Nhân viên sẽ đối soát ngân hàng và lập phiếu thu ngay cho bạn!'
+    )
+    if cache.get(dedup_key):
+        return JsonResponse({'ok': True, 'already_sent': True, 'message': reply_msg})
+
+    ht = _get_or_create_hoi_thoai(request)
+    ht.khach_hang_ten = f'{hd.khach_hang.ho_ten} ({hd.khach_hang.so_dien_thoai}) - {hd.ma_hop_dong}'[:150]
+    ht.so_dien_thoai = hd.khach_hang.so_dien_thoai[:15]
+    ht.trang_thai = HoiThoai.TrangThai.CHO_NHAN_VIEN
+    ht.save(update_fields=['khach_hang_ten', 'so_dien_thoai', 'trang_thai', 'cap_nhat_cuoi'])
+
+    TinNhan.objects.create(
+        hoi_thoai=ht,
+        nguoi_gui=TinNhan.NguoiGui.KHACH,
+        noi_dung=(
+            f'[BÁO ĐÃ CHUYỂN KHOẢN VIETQR] Hợp đồng {hd.ma_hop_dong} — {ten_loai}: '
+            f'{so_tien_fmt} đ (Nội dung CK: {noi_dung_ck}). Nhờ nhân viên kiểm tra biến động số dư và xác nhận phiếu thu.'
+        ),
+    )
+    TinNhan.objects.create(
+        hoi_thoai=ht,
+        nguoi_gui=TinNhan.NguoiGui.AI,
+        noi_dung=reply_msg,
+    )
+    cache.set(dedup_key, True, timeout=60)
+    return JsonResponse({'ok': True, 'message': reply_msg})
+
+
+@require_POST
 def chat_send(request):
     """API gửi tin nhắn chat từ khách hàng."""
     ht = _get_or_create_hoi_thoai(request)

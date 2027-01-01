@@ -122,3 +122,35 @@ class SupportAITests(TestCase):
             'cccd_4_so': '8888',
         })
         self.assertContains(locked_resp, 'quá 3 lần')
+
+    def test_bao_da_chuyen_khoan_tu_trang_tra_cuu_vao_hang_cho_cskh(self):
+        client = Client(HTTP_HOST='127.0.0.1:8000')
+        notify_url = reverse('support:tra_cuu_bao_ck', args=[self.hd.pk])
+
+        # Chưa xác minh 3 lớp -> chặn 403
+        unauth_resp = client.post(notify_url, {'loai': 'dong_lai'})
+        self.assertEqual(unauth_resp.status_code, 403)
+
+        # Xác minh 3 lớp hợp lệ
+        lookup_resp = client.post(reverse('support:tra_cuu'), {
+            'ma_hop_dong': self.hd.ma_hop_dong,
+            'so_dien_thoai': '0911223344',
+            'cccd_4_so': '8888',
+        })
+        self.assertContains(lookup_resp, 'Tôi đã chuyển khoản (Báo nhân viên kiểm tra)')
+
+        # Bấm báo đã chuyển khoản đóng lãi -> đẩy thẳng vào hàng chờ CSKH
+        ok_resp = client.post(notify_url, {'loai': 'dong_lai'})
+        self.assertEqual(ok_resp.status_code, 200)
+        data = ok_resp.json()
+        self.assertTrue(data['ok'])
+
+        ht_queued = HoiThoai.objects.filter(
+            trang_thai=HoiThoai.TrangThai.CHO_NHAN_VIEN,
+            so_dien_thoai='0911223344',
+        ).first()
+        self.assertIsNotNone(ht_queued)
+        self.assertIn(self.hd.ma_hop_dong, ht_queued.khach_hang_ten)
+        self.assertTrue(
+            ht_queued.tin_nhans.filter(noi_dung__icontains=self.hd.ma_hop_dong).exists()
+        )

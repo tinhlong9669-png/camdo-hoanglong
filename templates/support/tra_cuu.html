@@ -193,8 +193,19 @@
               <div class="mb-1">Chủ tài khoản: <strong>{{ bank_account_name }}</strong></div>
               <div class="mb-1">Số tiền: <strong id="qrLookupAmount" class="text-primary">{{ tong_lai_phi|vnd }} đ</strong></div>
               <div class="mb-2">Nội dung CK: <strong id="qrLookupMemo">{{ hd.ma_hop_dong }} DONG LAI</strong></div>
-              <div class="text-muted">Mở app ngân hàng quét mã để thanh toán chính xác số tiền, sau đó nhắn Hotline/Zalo <strong>0944.006.013</strong> để nhân viên xác nhận phiếu thu.</div>
+              <div class="text-muted">Mở app ngân hàng quét mã để thanh toán chính xác số tiền, sau đó bấm nút xác nhận bên dưới để báo thẳng cho nhân viên trực quầy kiểm tra.</div>
             </div>
+          </div>
+          <div class="mt-3 pt-3 border-top">
+            <button
+              type="button"
+              id="btnBaoChuyenKhoan"
+              class="btn btn-success w-100 fw-semibold"
+              onclick="baoDaChuyenKhoan()"
+            >
+              <i class="bi bi-check2-circle me-1"></i>Tôi đã chuyển khoản (Báo nhân viên kiểm tra)
+            </button>
+            <div id="baoCkAlert" class="alert py-2 px-3 small mt-2 mb-0 d-none" role="status"></div>
           </div>
         </div>
       </div>
@@ -233,12 +244,17 @@ document.addEventListener('keydown', function(e) {
 });
 
 {% if hd and hd.is_active %}
+let currentLookupQrLoai = 'dong_lai';
+
 function switchLookupQr(loai) {
+  currentLookupQrLoai = loai;
   const img = document.getElementById('lookupQrImg');
   const amt = document.getElementById('qrLookupAmount');
   const memo = document.getElementById('qrLookupMemo');
   const btnLai = document.getElementById('btnQrLai');
   const btnChuoc = document.getElementById('btnQrChuoc');
+  const btnBao = document.getElementById('btnBaoChuyenKhoan');
+  const alertBox = document.getElementById('baoCkAlert');
   const baseUrl = "{% url 'support:tra_cuu_qr' hd.pk %}";
   img.src = baseUrl + '?loai=' + encodeURIComponent(loai);
   if (loai === 'chuoc_do') {
@@ -251,6 +267,51 @@ function switchLookupQr(loai) {
     memo.textContent = '{{ hd.ma_hop_dong }} DONG LAI';
     btnLai.className = 'btn btn-primary';
     btnChuoc.className = 'btn btn-outline-primary';
+  }
+  if (btnBao) {
+    btnBao.disabled = false;
+    btnBao.innerHTML = '<i class="bi bi-check2-circle me-1"></i>Tôi đã chuyển khoản (Báo nhân viên kiểm tra)';
+  }
+  if (alertBox) {
+    alertBox.className = 'alert py-2 px-3 small mt-2 mb-0 d-none';
+  }
+}
+
+async function baoDaChuyenKhoan() {
+  const btn = document.getElementById('btnBaoChuyenKhoan');
+  const alertBox = document.getElementById('baoCkAlert');
+  if (!btn || !alertBox) return;
+
+  btn.disabled = true;
+  btn.innerHTML = '<span class="spinner-border spinner-border-sm me-1"></span>Đang gửi thông báo đến nhân viên...';
+  const csrfInput = document.querySelector('input[name="csrfmiddlewaretoken"]');
+  const csrfToken = csrfInput ? csrfInput.value : '';
+
+  try {
+    const resp = await fetch("{% url 'support:tra_cuu_bao_ck' hd.pk %}", {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'X-CSRFToken': csrfToken,
+      },
+      body: JSON.stringify({ loai: currentLookupQrLoai }),
+    });
+    const data = await resp.json();
+    if (resp.ok && data.ok) {
+      btn.innerHTML = '<i class="bi bi-check-all me-1"></i>Đã báo nhân viên kiểm tra';
+      alertBox.className = 'alert alert-success py-2 px-3 small mt-2 mb-0';
+      alertBox.textContent = data.message;
+    } else {
+      btn.disabled = false;
+      btn.innerHTML = '<i class="bi bi-check2-circle me-1"></i>Tôi đã chuyển khoản (Báo nhân viên kiểm tra)';
+      alertBox.className = 'alert alert-danger py-2 px-3 small mt-2 mb-0';
+      alertBox.textContent = data.error || 'Không thể gửi thông báo, vui lòng thử lại.';
+    }
+  } catch (err) {
+    btn.disabled = false;
+    btn.innerHTML = '<i class="bi bi-check2-circle me-1"></i>Tôi đã chuyển khoản (Báo nhân viên kiểm tra)';
+    alertBox.className = 'alert alert-danger py-2 px-3 small mt-2 mb-0';
+    alertBox.textContent = 'Lỗi kết nối mạng, vui lòng thử lại.';
   }
 }
 {% endif %}
