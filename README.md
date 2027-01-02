@@ -49,7 +49,7 @@ docker compose up --build -d
 Container sẽ tự động `migrate`, nạp 23 khách hàng & 23 hợp đồng mẫu tại Cần Thơ và chạy Gunicorn tại `http://localhost:8000/`.
 
 ## 3. Triển khai CI/CD (GitHub → Docker Hub → Render)
-- **GitHub Actions** (`.github/workflows/ci-cd.yml`): Tự động kiểm tra cấu hình Django, chạy bộ test `16/16` và build Docker image trên mỗi lần push/PR vào nhánh `main`.
+- **GitHub Actions** (`.github/workflows/ci-cd.yml`): Tự động kiểm tra cấu hình Django, chạy bộ test `18/18` và build Docker image trên mỗi lần push/PR vào nhánh `main`.
   - Nếu cấu hình thêm GitHub Secrets `DOCKERHUB_USERNAME` và `DOCKERHUB_TOKEN`, workflow sẽ tự động push image `<user>/camdo-hoanglong:latest` lên **Docker Hub**.
   - Nếu thêm `RENDER_DEPLOY_HOOK_URL`, workflow tự gọi webhook cập nhật trên **Render**.
 - **Render** (`render.yaml`): Hỗ trợ triển khai 1 chạm qua **Blueprint** từ GitHub hoặc kéo trực tiếp từ Docker Hub image. Chỉ cần điền thêm biến môi trường `GEMINI_API_KEY` trên bảng điều khiển Render.

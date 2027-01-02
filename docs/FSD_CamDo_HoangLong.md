@@ -209,7 +209,7 @@ stateDiagram-v2
 - **Endpoint:** `POST /quan-tri/hop-dong/<pk>/dong-lai/` & `GET /quan-tri/hop-dong/<pk>/qr-thanh-toan/`.
 - Khi chọn **Chuyển khoản**, sinh ảnh PNG mã QR theo đúng **chuẩn EMVCo NAPAS247 (VietQR + CRC16-CCITT)** offline 100% (`Vietcombank - BIN 970436`, STK `9944006013`, `LE HOANG LONG`, đóng cứng đúng số tiền cần thu và nội dung `<MA_HD> DONG LAI`).
 - Lập `PhieuThu(loai_thu='DongLai')` mã `PT<YYMMDD>-<5HEX>`, cập nhật `ngay_tinh_lai_cuoi = hôm nay`, cộng thêm `ky_han_chot` vào `ngay_den_han`.
-- **Tự động gạch đơn qua SePay Webhook (`POST /api/sepay/webhook/`):** Khi khách quét VietQR thanh toán từ xa, SePay bắn biến động số dư về hệ thống; máy chủ xác thực `SEPAY_WEBHOOK_TOKEN`, kiểm tra chống trùng `[SEPAY#<id>]`, đối chiếu đủ số tiền và tự động lập `PhieuThu` gia hạn (`DongLai`) hoặc tất toán (`ChuocDo`).
+- **Tự động gạch đơn qua SePay Webhook (`POST /api/sepay/webhook/`) & Dự phòng 2 tầng:** Khi khách quét VietQR thanh toán từ xa, SePay bắn biến động số dư (hỗ trợ cả chuẩn v1 `in`/`transferAmount` và v2 `credit`/`amount`) về hệ thống để tự động lập `PhieuThu` gia hạn (`DongLai`) hoặc tất toán (`ChuocDo`). Đi kèm chế độ mô phỏng bắn Webhook trực tiếp khi `DEBUG=True` (`/tra-cuu/mo-phong-sepay/<pk>/`) phục vụ demo và nút dự phòng báo nhân viên đối soát thủ công (`/tra-cuu/bao-chuyen-khoan/<pk>/`).
 
 #### Luồng `HĐ-05`: Chuộc Tài sản (Tất toán Hợp đồng)
 - **Endpoint:** `POST /quan-tri/hop-dong/<pk>/chuoc/`.

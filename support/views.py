@@ -11,7 +11,7 @@ from django.conf import settings
 from django.contrib import messages
 from django.core.cache import cache
 from django.db import transaction
-from django.http import HttpResponse, JsonResponse
+from django.http import HttpRequest, HttpResponse, JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.utils import timezone
 from django.views.decorators.csrf import csrf_exempt
@@ -180,6 +180,7 @@ def tra_cuu_hop_dong(request):
         'bank_name': settings.SHOP_BANK_NAME,
         'bank_account': settings.SHOP_BANK_ACCOUNT,
         'bank_account_name': settings.SHOP_BANK_ACCOUNT_NAME,
+        'debug_mode': bool(settings.DEBUG),
     })
 
 
@@ -440,6 +441,126 @@ def sepay_webhook(request):
         'trang_thai_moi': hd.trang_thai,
         'ngay_den_han_moi': hd.ngay_den_han.strftime('%d/%m/%Y'),
     })
+
+
+@require_POST
+def tra_cuu_mo_phong_sepay(request, pk):
+    """
+    Mô phỏng SePay bắn gói tin biến động số dư chuẩn vào luồng sepay_webhook (chỉ mở khi DEBUG=True)
+    để phục vụ demo bảo vệ đồ án trực tiếp mà không phụ thuộc cổng ngân hàng bên ngoài.
+    """
+    if not settings.DEBUG:
+        return JsonResponse(
+            {'success': False, 'error': 'Chức năng mô phỏng SePay chỉ khả dụng ở chế độ Demo (DEBUG=True).'},
+            status=403,
+        )
+
+    verified_ids = request.session.get('tra_cuu_verified_ids', [])
+    if pk not in verified_ids:
+        return JsonResponse({'success': False, 'error': 'Chưa xác minh quyền tra cứu hợp đồng.'}, status=403)
+
+    hd = get_object_or_404(HopDong, pk=pk)
+    if not hd.is_active:
+        return JsonResponse({'success': False, 'error': 'Hợp đồng này đã kết thúc.'}, status=400)
+
+    try:
+        body_data = json.loads(request.body.decode('utf-8')) if request.body else {}
+    except Exception:
+        body_data = {}
+    loai = (body_data.get('loai') or request.POST.get('loai') or 'dong_lai').strip()
+    if loai not in ('dong_lai', 'chuoc_do'):
+        loai = 'dong_lai'
+
+    tien_lai, so_ngay = tinh_tien_lai(hd.so_tien_vay, hd.lai_suat_chot, hd.ngay_tinh_lai_cuoi)
+    phi_ql = tinh_phi_quan_ly_goi_y(hd.so_tien_vay, tien_lai, so_ngay)
+    if loai == 'chuoc_do':
+        so_tien = int(hd.so_tien_vay + tien_lai + phi_ql)
+        noi_dung = f'{hd.ma_hop_dong} CHUOC DO'
+    else:
+        so_tien = int(tien_lai + phi_ql)
+        noi_dung = f'{hd.ma_hop_dong} DONG LAI'
+
+    demo_id = f'DEMO{uuid.uuid4().hex[:8].upper()}'
+    sepay_payload = {
+        'id': demo_id,
+        'gateway': settings.SHOP_BANK_NAME,
+        'transactionDate': timezone.localtime().strftime('%Y-%m-%d %H:%M:%S'),
+        'accountNumber': settings.SHOP_BANK_ACCOUNT,
+        'transferType': 'in',
+        'transferAmount': so_tien,
+        'referenceCode': f'VCB.{demo_id}',
+        'content': noi_dung,
+    }
+
+    sim_req = HttpRequest()
+    sim_req.method = 'POST'
+    sim_req._body = json.dumps(sepay_payload).encode('utf-8')
+    token = (getattr(settings, 'SEPAY_WEBHOOK_TOKEN', '') or '').strip()
+    if token:
+        sim_req.META['HTTP_AUTHORIZATION'] = f'Apikey {token}'
+    return sepay_webhook(sim_req)
+
+
+@require_POST
+def tra_cuu_bao_chuyen_khoan(request, pk):
+    """Kênh dự phòng: Khách báo nhân viên đối soát thủ công qua Hàng chờ CSKH khi cổng ngân hàng nghẽn mạng."""
+    verified_ids = request.session.get('tra_cuu_verified_ids', [])
+    if pk not in verified_ids:
+        return JsonResponse({'ok': False, 'error': 'Chưa xác minh quyền tra cứu hợp đồng.'}, status=403)
+
+    hd = get_object_or_404(HopDong.objects.select_related('khach_hang'), pk=pk)
+    if not hd.is_active:
+        return JsonResponse({'ok': False, 'error': 'Hợp đồng này đã kết thúc.'}, status=400)
+
+    try:
+        payload = json.loads(request.body.decode('utf-8')) if request.body else {}
+    except Exception:
+        payload = {}
+    loai = (payload.get('loai') or request.POST.get('loai') or 'dong_lai').strip()
+    if loai not in ('dong_lai', 'chuoc_do'):
+        loai = 'dong_lai'
+
+    tien_lai, so_ngay = tinh_tien_lai(hd.so_tien_vay, hd.lai_suat_chot, hd.ngay_tinh_lai_cuoi)
+    phi_ql = tinh_phi_quan_ly_goi_y(hd.so_tien_vay, tien_lai, so_ngay)
+    if loai == 'chuoc_do':
+        so_tien = int(hd.so_tien_vay + tien_lai + phi_ql)
+        noi_dung_ck = f'{hd.ma_hop_dong} CHUOC DO'
+        ten_loai = 'Chuộc đồ (tất toán)'
+    else:
+        so_tien = int(tien_lai + phi_ql)
+        noi_dung_ck = f'{hd.ma_hop_dong} DONG LAI'
+        ten_loai = 'Đóng lãi / gia hạn'
+
+    so_tien_fmt = f'{so_tien:,}'.replace(',', '.')
+    dedup_key = f'bao_ck:{hd.pk}:{loai}'
+    reply_msg = (
+        f'Đã gửi yêu cầu đối soát thủ công {ten_loai} ({so_tien_fmt} đ — nội dung "{noi_dung_ck}") '
+        f'vào hàng chờ nhân viên trực quầy!'
+    )
+    if cache.get(dedup_key):
+        return JsonResponse({'ok': True, 'already_sent': True, 'message': reply_msg})
+
+    ht = _get_or_create_hoi_thoai(request)
+    ht.khach_hang_ten = f'{hd.khach_hang.ho_ten} ({hd.khach_hang.so_dien_thoai}) - {hd.ma_hop_dong}'[:150]
+    ht.so_dien_thoai = hd.khach_hang.so_dien_thoai[:15]
+    ht.trang_thai = HoiThoai.TrangThai.CHO_NHAN_VIEN
+    ht.save(update_fields=['khach_hang_ten', 'so_dien_thoai', 'trang_thai', 'cap_nhat_cuoi'])
+
+    TinNhan.objects.create(
+        hoi_thoai=ht,
+        nguoi_gui=TinNhan.NguoiGui.KHACH,
+        noi_dung=(
+            f'[YÊU CẦU ĐỐI SOÁT CHUYỂN KHOẢN] Hợp đồng {hd.ma_hop_dong} — {ten_loai}: '
+            f'{so_tien_fmt} đ (Nội dung CK: {noi_dung_ck}). Nhờ nhân viên kiểm tra biến động số dư.'
+        ),
+    )
+    TinNhan.objects.create(
+        hoi_thoai=ht,
+        nguoi_gui=TinNhan.NguoiGui.AI,
+        noi_dung=reply_msg,
+    )
+    cache.set(dedup_key, True, timeout=60)
+    return JsonResponse({'ok': True, 'message': reply_msg})
 
 
 @require_POST

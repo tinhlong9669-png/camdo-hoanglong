@@ -86,11 +86,11 @@
         <div class="small text-muted">Khách hàng: <strong>{{ hd.khach_hang.ho_ten }}</strong> ({{ hd.khach_hang.so_dien_thoai }})</div>
         <h2 class="h5 fw-bold mb-0">Hợp đồng {{ hd.ma_hop_dong }}</h2>
       </div>
-      <div>
-        {% if hd.trang_thai == 'DangCam' %}<span class="badge bg-primary fs-6">Đang cầm</span>
-        {% elif hd.trang_thai == 'QuaHan' %}<span class="badge bg-danger fs-6">Quá hạn</span>
-        {% elif hd.trang_thai == 'DaChuoc' %}<span class="badge bg-success fs-6">Đã chuộc</span>
-        {% else %}<span class="badge bg-secondary fs-6">Đã thanh lý</span>{% endif %}
+      <div id="contractStatusBadgeWrap">
+        {% if hd.trang_thai == 'DangCam' %}<span id="contractStatusBadge" class="badge bg-primary fs-6">Đang cầm</span>
+        {% elif hd.trang_thai == 'QuaHan' %}<span id="contractStatusBadge" class="badge bg-danger fs-6">Quá hạn</span>
+        {% elif hd.trang_thai == 'DaChuoc' %}<span id="contractStatusBadge" class="badge bg-success fs-6">Đã chuộc</span>
+        {% else %}<span id="contractStatusBadge" class="badge bg-secondary fs-6">Đã thanh lý</span>{% endif %}
       </div>
     </div>
 
@@ -104,7 +104,7 @@
       <div class="col-6 col-md-3">
         <div class="p-3 rounded-3 bg-light border h-100">
           <div class="small text-muted">Ngày đến hạn</div>
-          <div class="fs-5 fw-bold text-dark">{{ hd.ngay_den_han|date:"d/m/Y" }}</div>
+          <div id="contractDueDateVal" class="fs-5 fw-bold text-dark">{{ hd.ngay_den_han|date:"d/m/Y" }}</div>
         </div>
       </div>
       {% if hd.is_active %}
@@ -197,19 +197,41 @@
             </div>
           </div>
           <div class="mt-3 pt-3 border-top">
-            <div id="sepayWaitingBox" class="d-flex justify-content-between align-items-center flex-wrap gap-2 bg-white border rounded px-3 py-2">
-              <div class="small text-success fw-semibold d-flex align-items-center">
-                <span class="spinner-grow spinner-grow-sm text-success me-2" role="status" aria-hidden="true"></span>
-                <span>Tự động chờ SePay bắn biến động số dư để gạch đơn...</span>
+            <div id="sepayWaitingBox" class="bg-white border rounded p-2">
+              <div class="d-flex justify-content-between align-items-center flex-wrap gap-2">
+                <div class="small text-success fw-semibold d-flex align-items-center">
+                  <span class="spinner-grow spinner-grow-sm text-success me-2" role="status" aria-hidden="true"></span>
+                  <span>Tự động chờ SePay bắn biến động số dư để gạch đơn...</span>
+                </div>
+                <button
+                  type="button"
+                  id="btnCheckSepayNow"
+                  class="btn btn-outline-primary btn-sm"
+                  onclick="checkSepayPaymentStatus(true)"
+                >
+                  <i class="bi bi-arrow-repeat me-1"></i>Kiểm tra ngay
+                </button>
               </div>
-              <button
-                type="button"
-                id="btnCheckSepayNow"
-                class="btn btn-outline-primary btn-sm"
-                onclick="checkSepayPaymentStatus(true)"
-              >
-                <i class="bi bi-arrow-repeat me-1"></i>Kiểm tra ngay
-              </button>
+              <div class="d-flex flex-wrap gap-2 mt-2 pt-2 border-top">
+                {% if debug_mode %}
+                <button
+                  type="button"
+                  id="btnSimulateSepay"
+                  class="btn btn-warning btn-sm fw-semibold flex-fill"
+                  onclick="simulateSepayWebhook()"
+                >
+                  <i class="bi bi-lightning-charge-fill me-1"></i>Mô phỏng SePay bắn Webhook (Demo)
+                </button>
+                {% endif %}
+                <button
+                  type="button"
+                  id="btnManualFallback"
+                  class="btn btn-outline-secondary btn-sm flex-fill"
+                  onclick="baoNhanVienThuCong()"
+                >
+                  <i class="bi bi-person-check me-1"></i>Báo nhân viên kiểm tra thủ công
+                </button>
+              </div>
             </div>
             <div id="sepayStatusAlert" class="alert py-2 px-3 small mt-2 mb-0 d-none" role="status"></div>
           </div>
@@ -298,6 +320,18 @@ async function checkSepayPaymentStatus(manualClick) {
       if (waitingBox) {
         waitingBox.classList.add('d-none');
       }
+      const dueEl = document.getElementById('contractDueDateVal');
+      if (dueEl && data.ngay_den_han) {
+        dueEl.textContent = data.ngay_den_han;
+      }
+      const badgeEl = document.getElementById('contractStatusBadge');
+      if (badgeEl && data.trang_thai_display) {
+        badgeEl.textContent = data.trang_thai_display;
+        badgeEl.className = 'badge fs-6 ' + (
+          data.trang_thai === 'DaChuoc' ? 'bg-success' :
+          data.trang_thai === 'QuaHan' ? 'bg-danger' : 'bg-primary'
+        );
+      }
       const pt = data.latest_phieu;
       const soTienFmt = Number(pt.so_tien || 0).toLocaleString('vi-VN');
       alertBox.className = 'alert alert-success py-2 px-3 small mt-2 mb-0';
@@ -323,6 +357,69 @@ async function checkSepayPaymentStatus(manualClick) {
     if (manualClick && btnCheck) {
       btnCheck.disabled = false;
     }
+  }
+}
+
+async function simulateSepayWebhook() {
+  const btn = document.getElementById('btnSimulateSepay');
+  const alertBox = document.getElementById('sepayStatusAlert');
+  if (!btn || !alertBox) return;
+  btn.disabled = true;
+  const csrfInput = document.querySelector('input[name="csrfmiddlewaretoken"]');
+  const csrfToken = csrfInput ? csrfInput.value : '';
+  try {
+    const resp = await fetch("{% url 'support:tra_cuu_simulate_sepay' hd.pk %}", {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'X-CSRFToken': csrfToken,
+      },
+      body: JSON.stringify({ loai: currentLookupQrLoai }),
+    });
+    const data = await resp.json();
+    if (resp.ok && data.success) {
+      await checkSepayPaymentStatus(false);
+    } else {
+      btn.disabled = false;
+      alertBox.className = 'alert alert-danger py-2 px-3 small mt-2 mb-0';
+      alertBox.textContent = data.error || 'Không thể mô phỏng Webhook SePay.';
+    }
+  } catch (err) {
+    btn.disabled = false;
+    alertBox.className = 'alert alert-danger py-2 px-3 small mt-2 mb-0';
+    alertBox.textContent = 'Lỗi kết nối khi mô phỏng Webhook SePay.';
+  }
+}
+
+async function baoNhanVienThuCong() {
+  const btn = document.getElementById('btnManualFallback');
+  const alertBox = document.getElementById('sepayStatusAlert');
+  if (!btn || !alertBox) return;
+  btn.disabled = true;
+  const csrfInput = document.querySelector('input[name="csrfmiddlewaretoken"]');
+  const csrfToken = csrfInput ? csrfInput.value : '';
+  try {
+    const resp = await fetch("{% url 'support:tra_cuu_bao_ck' hd.pk %}", {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'X-CSRFToken': csrfToken,
+      },
+      body: JSON.stringify({ loai: currentLookupQrLoai }),
+    });
+    const data = await resp.json();
+    if (resp.ok && data.ok) {
+      alertBox.className = 'alert alert-info py-2 px-3 small mt-2 mb-0';
+      alertBox.textContent = data.message;
+    } else {
+      btn.disabled = false;
+      alertBox.className = 'alert alert-danger py-2 px-3 small mt-2 mb-0';
+      alertBox.textContent = data.error || 'Không thể gửi yêu cầu đối soát thủ công.';
+    }
+  } catch (err) {
+    btn.disabled = false;
+    alertBox.className = 'alert alert-danger py-2 px-3 small mt-2 mb-0';
+    alertBox.textContent = 'Lỗi kết nối mạng, vui lòng thử lại.';
   }
 }
 

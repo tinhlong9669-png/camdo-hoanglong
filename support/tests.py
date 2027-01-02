@@ -306,3 +306,47 @@ class SupportAITests(TestCase):
         self.assertEqual(resp.status_code, 200)
         self.assertTrue(resp.json()['success'])
         self.assertEqual(PhieuThu.objects.filter(hop_dong=self.hd).count(), 1)
+
+    def test_mo_phong_sepay_demo_chi_hoat_dong_khi_debug_va_da_xac_thuc_3_lop(self):
+        from pawn.models import PhieuThu
+
+        client = Client(HTTP_HOST='127.0.0.1:8000')
+        sim_url = reverse('support:tra_cuu_simulate_sepay', args=[self.hd.pk])
+        fallback_url = reverse('support:tra_cuu_bao_ck', args=[self.hd.pk])
+
+        # Chưa xác minh 3 lớp -> chặn cả mô phỏng SePay lẫn báo nhân viên dự phòng (403)
+        self.assertEqual(client.post(sim_url, {'loai': 'dong_lai'}).status_code, 403)
+        self.assertEqual(client.post(fallback_url, {'loai': 'dong_lai'}).status_code, 403)
+
+        # Xác minh 3 lớp hợp lệ
+        with override_settings(DEBUG=True):
+            lookup_resp = client.post(reverse('support:tra_cuu'), {
+                'ma_hop_dong': self.hd.ma_hop_dong,
+                'so_dien_thoai': '0911223344',
+                'cccd_4_so': '8888',
+            })
+            self.assertContains(lookup_resp, 'Mô phỏng SePay bắn Webhook (Demo)')
+
+        # Ở môi trường Production (DEBUG=False) -> chặn cứng API mô phỏng SePay (403) và ẩn nút Demo
+        with override_settings(DEBUG=False):
+            prod_lookup = client.post(reverse('support:tra_cuu'), {
+                'ma_hop_dong': self.hd.ma_hop_dong,
+                'so_dien_thoai': '0911223344',
+                'cccd_4_so': '8888',
+            })
+            self.assertNotContains(prod_lookup, 'Mô phỏng SePay bắn Webhook (Demo)')
+            self.assertEqual(client.post(sim_url, {'loai': 'dong_lai'}).status_code, 403)
+
+        # Ở môi trường Demo (DEBUG=True) -> bấm Mô phỏng SePay gọi qua luồng sepay_webhook và tự gạch đơn thật
+        with override_settings(DEBUG=True, SEPAY_WEBHOOK_TOKEN='demo-secret-key'):
+            ok_sim = client.post(sim_url, {'loai': 'dong_lai'})
+            self.assertEqual(ok_sim.status_code, 200)
+            sim_data = ok_sim.json()
+            self.assertTrue(sim_data['success'])
+            self.assertEqual(sim_data['action'], 'dong_lai')
+            self.assertEqual(PhieuThu.objects.filter(hop_dong=self.hd).count(), 1)
+
+            # Kênh dự phòng báo nhân viên kiểm tra thủ công vẫn hoạt động khi cần
+            fb_resp = client.post(fallback_url, {'loai': 'dong_lai'})
+            self.assertEqual(fb_resp.status_code, 200)
+            self.assertTrue(fb_resp.json()['ok'])
