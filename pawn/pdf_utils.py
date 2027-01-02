@@ -164,3 +164,150 @@ def generate_phieu_thu_pdf(phieu) -> bytes:
     c.save()
     buf.seek(0)
     return buf.getvalue()
+
+
+def _fmt_vnd(val) -> str:
+    return f'{int(val or 0):,}'.replace(',', '.')
+
+
+def generate_bao_cao_doanh_thu_pdf(
+    *,
+    rows: list[dict],
+    tong_lai: int,
+    tong_phi: int,
+    tong_tl: int,
+    mode: str = 'month',
+    nguoi_lap: str = '',
+    ngay_xuat_str: str = '',
+) -> bytes:
+    """BC-03B: Xuất PDF Báo cáo doanh thu cửa hàng theo tháng hoặc 30 ngày gần nhất."""
+    buf = io.BytesIO()
+    c = canvas.Canvas(buf, pagesize=A4)
+    width, height = A4
+    font_reg, font_bold = _register_vietnamese_font()
+
+    left = 18 * mm
+    right = width - 18 * mm
+    col_x = [left, 50 * mm, 92 * mm, 132 * mm, 164 * mm, right]
+    row_h = 7.5 * mm
+
+    def draw_table_header(top_y):
+        c.setFillColorRGB(0.12, 0.23, 0.37)
+        c.rect(left, top_y - row_h, right - left, row_h, stroke=1, fill=1)
+        c.setFillColorRGB(1, 1, 1)
+        c.setFont(font_bold, 9.5)
+        headers = ['Kỳ', 'Tiền lãi (VNĐ)', 'Phí dịch vụ (VNĐ)', 'Thanh lý (VNĐ)', 'Tổng kỳ (VNĐ)']
+        c.drawString(col_x[0] + 3 * mm, top_y - 5.2 * mm, _safe_text(headers[0], font_bold))
+        for idx in range(1, 5):
+            c.drawRightString(col_x[idx + 1] - 2.5 * mm, top_y - 5.2 * mm, _safe_text(headers[idx], font_bold))
+        c.setFillColorRGB(0, 0, 0)
+        return top_y - row_h
+
+    y = height - 20 * mm
+    c.setFont(font_bold, 15)
+    c.drawString(left, y, _safe_text('CỬA HÀNG CẦM ĐỒ HOÀNG LONG', font_bold))
+    y -= 5.5 * mm
+    c.setFont(font_reg, 9)
+    c.drawString(
+        left,
+        y,
+        _safe_text('Địa chỉ: 02 Đường A2, KDC 91B, P. Ninh Kiều, TP. Cần Thơ | Hotline: 0944.006.013', font_reg),
+    )
+    y -= 4 * mm
+    c.line(left, y, right, y)
+
+    y -= 10 * mm
+    c.setFont(font_bold, 14)
+    c.drawCentredString(width / 2, y, _safe_text('BÁO CÁO DOANH THU CỬA HÀNG', font_bold))
+    y -= 6 * mm
+    ky_mo_ta = '30 ngày gần nhất (theo ngày)' if mode == 'day' else '12 tháng gần nhất (theo tháng)'
+    c.setFont(font_reg, 9.5)
+    meta_line = f'Chế độ thống kê: {ky_mo_ta}'
+    if ngay_xuat_str:
+        meta_line += f'  |  Ngày xuất: {ngay_xuat_str}'
+    if nguoi_lap:
+        meta_line += f'  |  Người xuất: {nguoi_lap}'
+    c.drawCentredString(width / 2, y, _safe_text(meta_line, font_reg))
+
+    tong_cong = int(tong_lai or 0) + int(tong_phi or 0) + int(tong_tl or 0)
+    y -= 10 * mm
+    c.setFillColorRGB(0.96, 0.97, 0.99)
+    c.rect(left, y - 15 * mm, right - left, 15 * mm, stroke=1, fill=1)
+    c.setFillColorRGB(0, 0, 0)
+    c.setFont(font_bold, 9.5)
+    c.drawString(
+        left + 4 * mm,
+        y - 6 * mm,
+        _safe_text(f'Tổng tiền lãi: {_fmt_vnd(tong_lai)} đ   |   Tổng phí dịch vụ: {_fmt_vnd(tong_phi)} đ', font_bold),
+    )
+    c.drawString(
+        left + 4 * mm,
+        y - 12 * mm,
+        _safe_text(f'Tổng thanh lý: {_fmt_vnd(tong_tl)} đ   |   TỔNG DOANH THU: {_fmt_vnd(tong_cong)} đ', font_bold),
+    )
+
+    y -= 22 * mm
+    y = draw_table_header(y)
+
+    c.setFont(font_reg, 9.5)
+    if not rows:
+        c.rect(left, y - row_h, right - left, row_h, stroke=1, fill=0)
+        c.drawCentredString(width / 2, y - 5.2 * mm, _safe_text('Chưa có dữ liệu doanh thu phát sinh trong kỳ.', font_reg))
+        y -= row_h
+    else:
+        for r in rows:
+            if y - row_h < 32 * mm:
+                c.showPage()
+                y = height - 20 * mm
+                y = draw_table_header(y)
+                c.setFont(font_reg, 9.5)
+
+            lai_v = int(r.get('lai') or 0)
+            phi_v = int(r.get('phi') or 0)
+            tl_v = int(r.get('thanh_ly') or 0)
+            sum_v = lai_v + phi_v + tl_v
+
+            c.rect(left, y - row_h, right - left, row_h, stroke=1, fill=0)
+            for cx in col_x[1:-1]:
+                c.line(cx, y, cx, y - row_h)
+
+            c.drawString(col_x[0] + 3 * mm, y - 5.2 * mm, _safe_text(str(r.get('label', '')), font_reg))
+            c.drawRightString(col_x[2] - 2.5 * mm, y - 5.2 * mm, f'{_fmt_vnd(lai_v)} ' + _safe_text('đ', font_reg))
+            c.drawRightString(col_x[3] - 2.5 * mm, y - 5.2 * mm, f'{_fmt_vnd(phi_v)} ' + _safe_text('đ', font_reg))
+            c.drawRightString(col_x[4] - 2.5 * mm, y - 5.2 * mm, f'{_fmt_vnd(tl_v)} ' + _safe_text('đ', font_reg))
+            c.drawRightString(col_x[5] - 2.5 * mm, y - 5.2 * mm, f'{_fmt_vnd(sum_v)} ' + _safe_text('đ', font_reg))
+            y -= row_h
+
+        # Dòng Tổng cộng cuối bảng
+        if y - row_h < 32 * mm:
+            c.showPage()
+            y = height - 20 * mm
+        c.setFillColorRGB(0.94, 0.95, 0.97)
+        c.rect(left, y - row_h, right - left, row_h, stroke=1, fill=1)
+        c.setFillColorRGB(0, 0, 0)
+        for cx in col_x[1:-1]:
+            c.line(cx, y, cx, y - row_h)
+        c.setFont(font_bold, 9.5)
+        c.drawString(col_x[0] + 3 * mm, y - 5.2 * mm, _safe_text('TỔNG CỘNG', font_bold))
+        c.drawRightString(col_x[2] - 2.5 * mm, y - 5.2 * mm, f'{_fmt_vnd(tong_lai)} ' + _safe_text('đ', font_bold))
+        c.drawRightString(col_x[3] - 2.5 * mm, y - 5.2 * mm, f'{_fmt_vnd(tong_phi)} ' + _safe_text('đ', font_bold))
+        c.drawRightString(col_x[4] - 2.5 * mm, y - 5.2 * mm, f'{_fmt_vnd(tong_tl)} ' + _safe_text('đ', font_bold))
+        c.drawRightString(col_x[5] - 2.5 * mm, y - 5.2 * mm, f'{_fmt_vnd(tong_cong)} ' + _safe_text('đ', font_bold))
+        y -= row_h
+
+    if y < 40 * mm:
+        c.showPage()
+        y = height - 25 * mm
+    y -= 14 * mm
+    c.setFont(font_bold, 10)
+    c.drawCentredString(left + 35 * mm, y, _safe_text('NGƯỜI LẬP BIỂU', font_bold))
+    c.drawCentredString(right - 35 * mm, y, _safe_text('QUẢN LÝ CỬA HÀNG', font_bold))
+    y -= 5 * mm
+    c.setFont(font_reg, 8.5)
+    c.drawCentredString(left + 35 * mm, y, _safe_text('(Ký, ghi rõ họ tên)', font_reg))
+    c.drawCentredString(right - 35 * mm, y, _safe_text('(Ký, đóng dấu xác nhận)', font_reg))
+
+    c.showPage()
+    c.save()
+    buf.seek(0)
+    return buf.getvalue()

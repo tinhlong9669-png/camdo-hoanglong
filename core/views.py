@@ -27,6 +27,7 @@ from core.forms import (
 )
 from core.models import NhanVien
 from pawn.models import HopDong, PhieuThu, ThanhLy
+from pawn.pdf_utils import generate_bao_cao_doanh_thu_pdf
 from pawn.services import cap_nhat_trang_thai_qua_han
 from support.models import HoiThoai
 
@@ -107,10 +108,9 @@ def dashboard(request):
     })
 
 
-@manager_required
-def bao_cao_doanh_thu(request):
-    """BC-02: Báo cáo doanh thu tiền lãi và thanh lý theo ngày/tháng + Chart.js."""
-    mode = request.GET.get('mode', 'month')  # 'day' or 'month'
+def _get_bao_cao_doanh_thu_data(mode: str) -> dict:
+    """Tổng hợp dữ liệu doanh thu tiền lãi, phí dịch vụ và thanh lý theo ngày hoặc tháng."""
+    mode = 'day' if mode == 'day' else 'month'
     today = timezone.localdate()
 
     if mode == 'day':
@@ -163,20 +163,48 @@ def bao_cao_doanh_thu(request):
         merged[key]['thanh_ly'] = int(r['ban'] or 0)
 
     rows = list(merged.values())
-    tong_lai = sum(x['lai'] for x in rows)
-    tong_phi = sum(x['phi'] for x in rows)
-    tong_tl = sum(x['thanh_ly'] for x in rows)
-
-    return render(request, 'core/bao_cao.html', {
+    return {
         'mode': mode,
         'rows': rows,
-        'tong_lai': tong_lai,
-        'tong_phi': tong_phi,
-        'tong_tl': tong_tl,
+        'tong_lai': sum(x['lai'] for x in rows),
+        'tong_phi': sum(x['phi'] for x in rows),
+        'tong_tl': sum(x['thanh_ly'] for x in rows),
+    }
+
+
+@manager_required
+def bao_cao_doanh_thu(request):
+    """BC-02: Báo cáo doanh thu tiền lãi và thanh lý theo ngày/tháng + Chart.js."""
+    data = _get_bao_cao_doanh_thu_data(request.GET.get('mode', 'month'))
+    rows = data['rows']
+    return render(request, 'core/bao_cao.html', {
+        **data,
         'chart_labels': json.dumps([x['label'] for x in rows]),
         'chart_lai': json.dumps([x['lai'] for x in rows]),
         'chart_tl': json.dumps([x['thanh_ly'] for x in rows]),
     })
+
+
+@manager_required
+def xuat_bao_cao_pdf(request):
+    """BC-03B: Xuất báo cáo doanh thu ra file PDF (.pdf)."""
+    data = _get_bao_cao_doanh_thu_data(request.GET.get('mode', 'month'))
+    nv = getattr(request.user, 'nhan_vien', None)
+    nguoi_lap = nv.ho_ten if nv else request.user.username
+    now_local = timezone.localtime()
+    pdf_bytes = generate_bao_cao_doanh_thu_pdf(
+        rows=data['rows'],
+        tong_lai=data['tong_lai'],
+        tong_phi=data['tong_phi'],
+        tong_tl=data['tong_tl'],
+        mode=data['mode'],
+        nguoi_lap=nguoi_lap,
+        ngay_xuat_str=now_local.strftime('%d/%m/%Y %H:%M'),
+    )
+    filename = f'bao_cao_doanh_thu_{now_local.strftime("%Y%m%d")}.pdf'
+    response = HttpResponse(pdf_bytes, content_type='application/pdf')
+    response['Content-Disposition'] = f'attachment; filename="{filename}"'
+    return response
 
 
 @manager_required

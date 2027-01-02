@@ -11,6 +11,7 @@ urlpatterns = [
     path('quan-tri/', views.dashboard, name='dashboard'),
     path('quan-tri/bao-cao/', views.bao_cao_doanh_thu, name='bao_cao_doanh_thu'),
     path('quan-tri/bao-cao/excel/', views.xuat_bao_cao_excel, name='xuat_bao_cao_excel'),
+    path('quan-tri/bao-cao/pdf/', views.xuat_bao_cao_pdf, name='xuat_bao_cao_pdf'),
     path('quan-tri/sao-luu/', views.sao_luu_csdl, name='sao_luu_csdl'),
     path('quan-tri/nhan-vien/', views.nhan_vien_list, name='nhan_vien_list'),
     path('quan-tri/nhan-vien/them/', views.nhan_vien_create, name='nhan_vien_create'),

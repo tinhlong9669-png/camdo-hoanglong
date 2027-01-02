@@ -9,9 +9,14 @@
     <a href="?mode=month" class="btn btn-{% if mode == 'month' %}primary{% else %}outline-primary{% endif %}">Theo tháng</a>
     <a href="?mode=day" class="btn btn-{% if mode == 'day' %}primary{% else %}outline-primary{% endif %}">30 ngày gần nhất</a>
   </div>
-  <a href="{% url 'core:xuat_bao_cao_excel' %}" class="btn btn-success">
-    <i class="bi bi-file-earmark-excel me-1"></i>Xuất Excel
-  </a>
+  <div class="d-flex gap-2">
+    <a href="{% url 'core:xuat_bao_cao_pdf' %}?mode={{ mode }}" class="btn btn-danger">
+      <i class="bi bi-file-earmark-pdf me-1"></i>Xuất PDF
+    </a>
+    <a href="{% url 'core:xuat_bao_cao_excel' %}" class="btn btn-success">
+      <i class="bi bi-file-earmark-excel me-1"></i>Xuất Excel
+    </a>
+  </div>
 </div>
 
 <div class="row g-3 mb-4">
