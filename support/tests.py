@@ -276,3 +276,33 @@ class SupportAITests(TestCase):
         pt = PhieuThu.objects.get(hop_dong=self.hd)
         self.assertEqual(pt.loai_thu, PhieuThu.LoaiThu.CHUOC_DO)
         self.assertEqual(int(pt.so_tien), tong_chuoc)
+
+    @override_settings(SEPAY_WEBHOOK_TOKEN='', DEBUG=True)
+    def test_sepay_webhook_ho_tro_dinh_dang_v2_credit_va_debug_khong_token(self):
+        import json
+        from pawn.models import PhieuThu
+        from pawn.services import tinh_phi_quan_ly_goi_y, tinh_tien_lai
+
+        client = Client(HTTP_HOST='127.0.0.1:8000')
+        tien_lai, so_ngay = tinh_tien_lai(self.hd.so_tien_vay, self.hd.lai_suat_chot, self.hd.ngay_tinh_lai_cuoi)
+        phi_dv = tinh_phi_quan_ly_goi_y(self.hd.so_tien_vay, tien_lai, so_ngay)
+        so_tien_can_dong = int(tien_lai + phi_dv)
+
+        # SePay v2 / OneQR gửi snake_case + transfer_type="credit" và có thể kèm header Apikey khi local chưa đặt SEPAY_WEBHOOK_TOKEN
+        resp = client.post(
+            reverse('support:sepay_webhook'),
+            data=json.dumps({
+                'id': 99881,
+                'gateway': 'Vietcombank',
+                'account_number': '9944006013',
+                'transfer_type': 'credit',
+                'amount': so_tien_can_dong,
+                'reference_code': 'FT2700299881',
+                'content': f'{self.hd.ma_hop_dong} DONG LAI',
+            }),
+            content_type='application/json',
+            HTTP_AUTHORIZATION='Apikey any-sepay-panel-key',
+        )
+        self.assertEqual(resp.status_code, 200)
+        self.assertTrue(resp.json()['success'])
+        self.assertEqual(PhieuThu.objects.filter(hop_dong=self.hd).count(), 1)

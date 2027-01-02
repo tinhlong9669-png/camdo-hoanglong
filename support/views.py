@@ -267,9 +267,7 @@ def _verify_sepay_webhook_auth(request) -> bool:
     expected_token = (getattr(settings, 'SEPAY_WEBHOOK_TOKEN', '') or '').strip()
     if expected_token:
         return bool(provided_token) and hmac.compare_digest(provided_token, expected_token)
-    if not settings.DEBUG:
-        return False
-    return not provided_token
+    return bool(settings.DEBUG)
 
 
 def _ascii_upper(text: str) -> str:
@@ -316,11 +314,13 @@ def sepay_webhook(request):
     except Exception:
         return JsonResponse({'success': False, 'error': 'Dữ liệu JSON không hợp lệ.'}, status=400)
 
-    transfer_type = str(payload.get('transferType') or 'in').strip().lower()
-    if transfer_type != 'in':
-        return JsonResponse({'success': True, 'ignored': True, 'reason': 'Chỉ xử lý biến động tiền vào (in).'})
+    transfer_type = str(
+        payload.get('transferType') or payload.get('transfer_type') or 'in'
+    ).strip().lower()
+    if transfer_type not in ('in', 'credit'):
+        return JsonResponse({'success': True, 'ignored': True, 'reason': 'Chỉ xử lý biến động tiền vào (in/credit).'})
 
-    acc_in = re.sub(r'\s+', '', str(payload.get('accountNumber') or ''))
+    acc_in = re.sub(r'\s+', '', str(payload.get('accountNumber') or payload.get('account_number') or ''))
     shop_acc = re.sub(r'\s+', '', str(getattr(settings, 'SHOP_BANK_ACCOUNT', '') or ''))
     if acc_in and shop_acc and acc_in != shop_acc:
         return JsonResponse({'success': False, 'error': 'Số tài khoản nhận không khớp tài khoản cửa hàng.'}, status=400)
@@ -345,9 +345,10 @@ def sepay_webhook(request):
             status=400,
         )
 
-    tx_id_raw = str(payload.get('id') or payload.get('referenceCode') or '').strip()
+    ref_raw = payload.get('referenceCode') or payload.get('reference_code') or ''
+    tx_id_raw = str(payload.get('id') or ref_raw or '').strip()
     tx_id = re.sub(r'[^A-Za-z0-9_.-]', '', tx_id_raw)[:48]
-    ref_code = str(payload.get('referenceCode') or '').strip()[:60]
+    ref_code = str(ref_raw).strip()[:60]
 
     with transaction.atomic():
         hd = (
