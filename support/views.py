@@ -1,19 +1,31 @@
-from decimal import Decimal
+from decimal import Decimal, InvalidOperation
+import hmac
 import io
 import json
+import re
+import unicodedata
 import uuid
 
 import qrcode
 from django.conf import settings
 from django.contrib import messages
 from django.core.cache import cache
+from django.db import transaction
 from django.http import HttpResponse, JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
+from django.utils import timezone
+from django.views.decorators.csrf import csrf_exempt
 from django.views.decorators.http import require_POST
 
 from core.decorators import staff_required
-from pawn.models import GoiLai, HopDong, LoaiTaiSan
-from pawn.services import cap_nhat_trang_thai_qua_han, tinh_phi_quan_ly_goi_y, tinh_tien_lai
+from pawn.models import GoiLai, HopDong, LoaiTaiSan, PhieuThu
+from pawn.services import (
+    cap_nhat_trang_thai_qua_han,
+    chuoc_tai_san,
+    dong_lai_gia_han,
+    tinh_phi_quan_ly_goi_y,
+    tinh_tien_lai,
+)
 from pawn.views import _build_vietqr_emv
 from support.ai_service import kiem_tra_xac_minh_hop_dong, process_customer_message
 from support.forms import CauHoiThuongGapForm
@@ -203,66 +215,230 @@ def tra_cuu_qr_thanh_toan(request, pk):
     return HttpResponse(buf.getvalue(), content_type='image/png')
 
 
-@require_POST
-def tra_cuu_bao_chuyen_khoan(request, pk):
-    """Khách hàng bấm báo đã chuyển khoản VietQR từ trang /tra-cuu/ -> đẩy vào hàng chờ nhân viên."""
+def tra_cuu_trang_thai_thanh_toan(request, pk):
+    """Polling kiểm tra hợp đồng đã được SePay Webhook tự động gạch đơn hay chưa."""
     verified_ids = request.session.get('tra_cuu_verified_ids', [])
     if pk not in verified_ids:
         return JsonResponse({'ok': False, 'error': 'Chưa xác minh quyền tra cứu hợp đồng.'}, status=403)
 
-    hd = get_object_or_404(HopDong.objects.select_related('khach_hang'), pk=pk)
-    if not hd.is_active:
-        return JsonResponse({'ok': False, 'error': 'Hợp đồng này đã kết thúc.'}, status=400)
+    hd = get_object_or_404(HopDong, pk=pk)
+    try:
+        after_id = int(request.GET.get('after_id') or 0)
+    except ValueError:
+        after_id = 0
+
+    latest_pt = hd.phieu_thus.order_by('-id').first()
+    settled = bool(latest_pt and latest_pt.id > after_id)
+    latest_data = None
+    if latest_pt:
+        latest_data = {
+            'id': latest_pt.id,
+            'ma_phieu': latest_pt.ma_phieu,
+            'loai_thu': latest_pt.loai_thu,
+            'loai_thu_display': latest_pt.get_loai_thu_display(),
+            'so_tien': int(latest_pt.so_tien),
+            'phuong_thuc_display': latest_pt.get_phuong_thuc_display(),
+            'ngay_thu': timezone.localtime(latest_pt.ngay_thu).strftime('%d/%m/%Y %H:%M'),
+        }
+
+    return JsonResponse({
+        'ok': True,
+        'settled': settled,
+        'is_active': hd.is_active,
+        'trang_thai': hd.trang_thai,
+        'trang_thai_display': hd.get_trang_thai_display(),
+        'ngay_den_han': hd.ngay_den_han.strftime('%d/%m/%Y'),
+        'latest_phieu': latest_data,
+    })
+
+
+def _verify_sepay_webhook_auth(request) -> bool:
+    """Xác thực API Key của SePay (Header: Authorization: Apikey <token>)."""
+    auth_header = (request.headers.get('Authorization') or request.META.get('HTTP_AUTHORIZATION') or '').strip()
+    provided_token = ''
+    lower_auth = auth_header.lower()
+    if lower_auth.startswith('apikey '):
+        provided_token = auth_header[7:].strip()
+    elif lower_auth.startswith('bearer '):
+        provided_token = auth_header[7:].strip()
+    else:
+        provided_token = (request.headers.get('X-Sepay-Token') or '').strip()
+
+    expected_token = (getattr(settings, 'SEPAY_WEBHOOK_TOKEN', '') or '').strip()
+    if expected_token:
+        return bool(provided_token) and hmac.compare_digest(provided_token, expected_token)
+    if not settings.DEBUG:
+        return False
+    return not provided_token
+
+
+def _ascii_upper(text: str) -> str:
+    norm = unicodedata.normalize('NFKD', text or '')
+    clean = ''.join(ch for ch in norm if not unicodedata.combining(ch))
+    return clean.replace('đ', 'd').replace('Đ', 'D').upper()
+
+
+def _find_hop_dong_id_from_memo(ascii_memo: str) -> tuple[int | None, str]:
+    """Nhận diện mã hợp đồng từ nội dung chuyển khoản (kể cả khi ngân hàng lược bỏ dấu '-')."""
+    for d6, h5 in re.findall(r'HD(\d{6})[-\s]?([0-9A-F]{5})', ascii_memo):
+        candidate = f'HD{d6}-{h5}'
+        hd = HopDong.objects.filter(ma_hop_dong__iexact=candidate).only('id', 'ma_hop_dong').first()
+        if hd:
+            return hd.id, hd.ma_hop_dong
+
+    for raw_code in re.findall(r'\b(HD[-_A-Z0-9]{3,28})\b', ascii_memo):
+        hd = HopDong.objects.filter(ma_hop_dong__iexact=raw_code).only('id', 'ma_hop_dong').first()
+        if hd:
+            return hd.id, hd.ma_hop_dong
+    return None, ''
+
+
+@csrf_exempt
+@require_POST
+def sepay_webhook(request):
+    """
+    Endpoint nhận Webhook biến động số dư tự động từ SePay khi khách quét VietQR:
+    - Tự động đối soát mã hợp đồng & số tiền thực nhận.
+    - Tự động lập Phiếu thu (Chuyển khoản) và gia hạn kỳ mới (Đóng lãi) hoặc tất toán (Chuộc đồ).
+    - Chống xử lý trùng (Idempotency) theo mã giao dịch SePay.
+    """
+    if not _verify_sepay_webhook_auth(request):
+        return JsonResponse({'success': False, 'error': 'Xác thực SePay Webhook không hợp lệ.'}, status=403)
+
+    raw_body = request.body or b''
+    if len(raw_body) > 65536:
+        return JsonResponse({'success': False, 'error': 'Kích thước dữ liệu vượt giới hạn.'}, status=413)
 
     try:
-        payload = json.loads(request.body.decode('utf-8')) if request.body else {}
+        payload = json.loads(raw_body.decode('utf-8')) if raw_body else {}
+        if not isinstance(payload, dict):
+            raise ValueError('Payload must be JSON object')
     except Exception:
-        payload = {}
-    loai = (payload.get('loai') or request.POST.get('loai') or 'dong_lai').strip()
-    if loai not in ('dong_lai', 'chuoc_do'):
-        loai = 'dong_lai'
+        return JsonResponse({'success': False, 'error': 'Dữ liệu JSON không hợp lệ.'}, status=400)
 
-    tien_lai, so_ngay = tinh_tien_lai(hd.so_tien_vay, hd.lai_suat_chot, hd.ngay_tinh_lai_cuoi)
-    phi_ql = tinh_phi_quan_ly_goi_y(hd.so_tien_vay, tien_lai, so_ngay)
-    if loai == 'chuoc_do':
-        so_tien = int(hd.so_tien_vay + tien_lai + phi_ql)
-        noi_dung_ck = f'{hd.ma_hop_dong} CHUOC DO'
-        ten_loai = 'Chuộc đồ (tất toán)'
-    else:
-        so_tien = int(tien_lai + phi_ql)
-        noi_dung_ck = f'{hd.ma_hop_dong} DONG LAI'
-        ten_loai = 'Đóng lãi / gia hạn'
+    transfer_type = str(payload.get('transferType') or 'in').strip().lower()
+    if transfer_type != 'in':
+        return JsonResponse({'success': True, 'ignored': True, 'reason': 'Chỉ xử lý biến động tiền vào (in).'})
 
-    so_tien_fmt = f'{so_tien:,}'.replace(',', '.')
-    dedup_key = f'bao_ck:{hd.pk}:{loai}'
-    reply_msg = (
-        f'Đã gửi thông báo chuyển khoản {ten_loai} ({so_tien_fmt} đ — nội dung "{noi_dung_ck}") '
-        f'vào hàng chờ nhân viên trực. Nhân viên sẽ đối soát ngân hàng và lập phiếu thu ngay cho bạn!'
+    acc_in = re.sub(r'\s+', '', str(payload.get('accountNumber') or ''))
+    shop_acc = re.sub(r'\s+', '', str(getattr(settings, 'SHOP_BANK_ACCOUNT', '') or ''))
+    if acc_in and shop_acc and acc_in != shop_acc:
+        return JsonResponse({'success': False, 'error': 'Số tài khoản nhận không khớp tài khoản cửa hàng.'}, status=400)
+
+    raw_amount = payload.get('transferAmount', payload.get('amount', 0))
+    try:
+        transfer_amount = Decimal(str(raw_amount))
+    except (InvalidOperation, TypeError, ValueError):
+        return JsonResponse({'success': False, 'error': 'Số tiền giao dịch không hợp lệ.'}, status=400)
+
+    if transfer_amount <= 0:
+        return JsonResponse({'success': False, 'error': 'Số tiền chuyển khoản phải lớn hơn 0.'}, status=400)
+
+    combined_memo = ' '.join(
+        str(payload.get(k) or '') for k in ('code', 'content', 'description')
     )
-    if cache.get(dedup_key):
-        return JsonResponse({'ok': True, 'already_sent': True, 'message': reply_msg})
+    ascii_memo = _ascii_upper(combined_memo)
+    hd_id, matched_code = _find_hop_dong_id_from_memo(ascii_memo)
+    if not hd_id:
+        return JsonResponse(
+            {'success': False, 'error': 'Không tìm thấy mã hợp đồng hợp lệ trong nội dung chuyển khoản.'},
+            status=400,
+        )
 
-    ht = _get_or_create_hoi_thoai(request)
-    ht.khach_hang_ten = f'{hd.khach_hang.ho_ten} ({hd.khach_hang.so_dien_thoai}) - {hd.ma_hop_dong}'[:150]
-    ht.so_dien_thoai = hd.khach_hang.so_dien_thoai[:15]
-    ht.trang_thai = HoiThoai.TrangThai.CHO_NHAN_VIEN
-    ht.save(update_fields=['khach_hang_ten', 'so_dien_thoai', 'trang_thai', 'cap_nhat_cuoi'])
+    tx_id_raw = str(payload.get('id') or payload.get('referenceCode') or '').strip()
+    tx_id = re.sub(r'[^A-Za-z0-9_.-]', '', tx_id_raw)[:48]
+    ref_code = str(payload.get('referenceCode') or '').strip()[:60]
 
-    TinNhan.objects.create(
-        hoi_thoai=ht,
-        nguoi_gui=TinNhan.NguoiGui.KHACH,
-        noi_dung=(
-            f'[BÁO ĐÃ CHUYỂN KHOẢN VIETQR] Hợp đồng {hd.ma_hop_dong} — {ten_loai}: '
-            f'{so_tien_fmt} đ (Nội dung CK: {noi_dung_ck}). Nhờ nhân viên kiểm tra biến động số dư và xác nhận phiếu thu.'
-        ),
-    )
-    TinNhan.objects.create(
-        hoi_thoai=ht,
-        nguoi_gui=TinNhan.NguoiGui.AI,
-        noi_dung=reply_msg,
-    )
-    cache.set(dedup_key, True, timeout=60)
-    return JsonResponse({'ok': True, 'message': reply_msg})
+    with transaction.atomic():
+        hd = (
+            HopDong.objects.select_for_update()
+            .select_related('nhan_vien', 'khach_hang')
+            .filter(pk=hd_id)
+            .first()
+        )
+        if not hd:
+            return JsonResponse({'success': False, 'error': 'Hợp đồng không tồn tại.'}, status=404)
+
+        if tx_id and PhieuThu.objects.filter(ghi_chu__contains=f'[SEPAY#{tx_id}]').exists():
+            return JsonResponse({
+                'success': True,
+                'duplicate': True,
+                'ma_hop_dong': hd.ma_hop_dong,
+                'message': 'Giao dịch SePay này đã được gạch đơn trước đó.',
+            })
+
+        if not hd.is_active:
+            return JsonResponse(
+                {'success': False, 'error': f'Hợp đồng {hd.ma_hop_dong} đã kết thúc, không thể gạch nợ.'},
+                status=400,
+            )
+
+        cap_nhat_trang_thai_qua_han()
+        hd.refresh_from_db()
+
+        tien_lai, so_ngay = tinh_tien_lai(hd.so_tien_vay, hd.lai_suat_chot, hd.ngay_tinh_lai_cuoi)
+        phi_dv = tinh_phi_quan_ly_goi_y(hd.so_tien_vay, tien_lai, so_ngay)
+        ly_do_phi = 'Phí quản lý, trượt giá & thẩm định' if phi_dv > 0 else ''
+        tong_lai_phi = tien_lai + phi_dv
+        tong_chuoc = hd.so_tien_vay + tong_lai_phi
+
+        memo_without_code = ascii_memo.replace(matched_code.upper(), '').replace(matched_code.upper().replace('-', ''), '')
+        compact_memo = re.sub(r'[^A-Z0-9]', '', memo_without_code)
+        if 'CHUOC' in compact_memo or 'TATTOAN' in compact_memo:
+            loai = 'chuoc_do'
+        elif 'DONGLAI' in compact_memo or 'GIAHAN' in compact_memo:
+            loai = 'dong_lai'
+        else:
+            loai = 'chuoc_do' if transfer_amount >= tong_chuoc else 'dong_lai'
+
+        required_amount = tong_chuoc if loai == 'chuoc_do' else tong_lai_phi
+        if transfer_amount < required_amount:
+            return JsonResponse({
+                'success': False,
+                'error': (
+                    f'Số tiền chuyển khoản ({int(transfer_amount):,} đ) thấp hơn số tiền cần thu '
+                    f'({int(required_amount):,} đ) cho nghiệp vụ {"Chuộc đồ" if loai == "chuoc_do" else "Đóng lãi"}.'
+                ),
+            }, status=400)
+
+        tag = f'[SEPAY#{tx_id}]' if tx_id else '[SEPAY]'
+        ghi_chu = f'{tag} Tự động gạch đơn qua SePay Webhook'
+        if ref_code:
+            ghi_chu += f' (Mã tham chiếu: {ref_code})'
+        extra_amount = transfer_amount - required_amount
+        if extra_amount > 0:
+            ghi_chu += f' — Khách chuyển dư: {int(extra_amount):,} đ'
+
+        if loai == 'chuoc_do':
+            phieu, _ = chuoc_tai_san(
+                hop_dong=hd,
+                nhan_vien=hd.nhan_vien,
+                phuong_thuc=PhieuThu.PhuongThuc.CHUYEN_KHOAN,
+                phi_dich_vu=phi_dv,
+                ly_do_phi=ly_do_phi,
+                ghi_chu=ghi_chu,
+            )
+        else:
+            phieu, _ = dong_lai_gia_han(
+                hop_dong=hd,
+                nhan_vien=hd.nhan_vien,
+                phuong_thuc=PhieuThu.PhuongThuc.CHUYEN_KHOAN,
+                phi_dich_vu=phi_dv,
+                ly_do_phi=ly_do_phi,
+                ghi_chu=ghi_chu,
+            )
+
+        hd.refresh_from_db()
+
+    return JsonResponse({
+        'success': True,
+        'action': loai,
+        'ma_hop_dong': hd.ma_hop_dong,
+        'ma_phieu_thu': phieu.ma_phieu,
+        'so_tien_gach_no': int(phieu.so_tien),
+        'trang_thai_moi': hd.trang_thai,
+        'ngay_den_han_moi': hd.ngay_den_han.strftime('%d/%m/%Y'),
+    })
 
 
 @require_POST

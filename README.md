@@ -18,7 +18,7 @@ pinned: false
 ## Công nghệ sử dụng
 - **Backend:** Python 3.12+, Django 5.2 (MVT), SQLite (`Asia/Ho_Chi_Minh`, VNĐ), Gunicorn, WhiteNoise.
 - **Frontend:** Django Template, Bootstrap 5, JavaScript, Chart.js.
-- **Xuất file & QR:** ReportLab (PDF có dấu tiếng Việt + QR), openpyxl (Excel), VietQR.
+- **Xuất file & Thanh toán tự động:** ReportLab (in Hợp đồng, Phiếu thu & Báo cáo doanh thu PDF tiếng Việt + QR), openpyxl (Excel), VietQR EMVCo + SePay Webhook (`/api/sepay/webhook/`) tự động gạch đơn.
 - **Trợ lý AI CSKH:** Google Gemini API (`google-genai`, Function Calling) + Chế độ dự phòng thông minh theo từ khóa (`CauHoiThuongGap`).
 - **DevOps & Triển khai:** GitHub + GitHub Actions CI/CD + Docker / Docker Hub + Render Blueprint (`render.yaml`).
 
@@ -49,7 +49,7 @@ docker compose up --build -d
 Container sẽ tự động `migrate`, nạp 23 khách hàng & 23 hợp đồng mẫu tại Cần Thơ và chạy Gunicorn tại `http://localhost:8000/`.
 
 ## 3. Triển khai CI/CD (GitHub → Docker Hub → Render)
-- **GitHub Actions** (`.github/workflows/ci-cd.yml`): Tự động kiểm tra cấu hình Django, chạy bộ test `11/11` và build Docker image trên mỗi lần push/PR vào nhánh `main`.
+- **GitHub Actions** (`.github/workflows/ci-cd.yml`): Tự động kiểm tra cấu hình Django, chạy bộ test `16/16` và build Docker image trên mỗi lần push/PR vào nhánh `main`.
   - Nếu cấu hình thêm GitHub Secrets `DOCKERHUB_USERNAME` và `DOCKERHUB_TOKEN`, workflow sẽ tự động push image `<user>/camdo-hoanglong:latest` lên **Docker Hub**.
   - Nếu thêm `RENDER_DEPLOY_HOOK_URL`, workflow tự gọi webhook cập nhật trên **Render**.
 - **Render** (`render.yaml`): Hỗ trợ triển khai 1 chạm qua **Blueprint** từ GitHub hoặc kéo trực tiếp từ Docker Hub image. Chỉ cần điền thêm biến môi trường `GEMINI_API_KEY` trên bảng điều khiển Render.

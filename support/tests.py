@@ -123,34 +123,156 @@ class SupportAITests(TestCase):
         })
         self.assertContains(locked_resp, 'quá 3 lần')
 
-    def test_bao_da_chuyen_khoan_tu_trang_tra_cuu_vao_hang_cho_cskh(self):
+    @override_settings(SEPAY_WEBHOOK_TOKEN='sepay-secret-2027', DEBUG=False)
+    def test_sepay_webhook_dong_lai_tu_dong_gach_don_va_chong_trung(self):
+        import json
+        from datetime import timedelta
+        from pawn.models import PhieuThu
+        from pawn.services import tinh_phi_quan_ly_goi_y, tinh_tien_lai
+
         client = Client(HTTP_HOST='127.0.0.1:8000')
-        notify_url = reverse('support:tra_cuu_bao_ck', args=[self.hd.pk])
+        status_url = reverse('support:tra_cuu_payment_status', args=[self.hd.pk])
+        webhook_url = reverse('support:sepay_webhook')
 
-        # Chưa xác minh 3 lớp -> chặn 403
-        unauth_resp = client.post(notify_url, {'loai': 'dong_lai'})
-        self.assertEqual(unauth_resp.status_code, 403)
+        # Chưa xác minh 3 lớp -> chặn API kiểm tra trạng thái thanh toán (403)
+        self.assertEqual(client.get(status_url).status_code, 403)
 
-        # Xác minh 3 lớp hợp lệ
+        # Xác minh 3 lớp hợp lệ: không còn nút báo nhân viên cũ, hiển thị chế độ SePay tự động
         lookup_resp = client.post(reverse('support:tra_cuu'), {
             'ma_hop_dong': self.hd.ma_hop_dong,
             'so_dien_thoai': '0911223344',
             'cccd_4_so': '8888',
         })
-        self.assertContains(lookup_resp, 'Tôi đã chuyển khoản (Báo nhân viên kiểm tra)')
+        self.assertEqual(lookup_resp.status_code, 200)
+        self.assertNotContains(lookup_resp, 'Tôi đã chuyển khoản (Báo nhân viên kiểm tra)')
+        self.assertContains(lookup_resp, 'SePay')
 
-        # Bấm báo đã chuyển khoản đóng lãi -> đẩy thẳng vào hàng chờ CSKH
-        ok_resp = client.post(notify_url, {'loai': 'dong_lai'})
-        self.assertEqual(ok_resp.status_code, 200)
-        data = ok_resp.json()
-        self.assertTrue(data['ok'])
+        # Trước khi SePay bắn webhook: chưa phát sinh phiếu thu mới
+        pre_status = client.get(status_url + '?after_id=0').json()
+        self.assertTrue(pre_status['ok'])
+        self.assertFalse(pre_status['settled'])
 
-        ht_queued = HoiThoai.objects.filter(
-            trang_thai=HoiThoai.TrangThai.CHO_NHAN_VIEN,
-            so_dien_thoai='0911223344',
-        ).first()
-        self.assertIsNotNone(ht_queued)
-        self.assertIn(self.hd.ma_hop_dong, ht_queued.khach_hang_ten)
-        self.assertTrue(
-            ht_queued.tin_nhans.filter(noi_dung__icontains=self.hd.ma_hop_dong).exists()
+        tien_lai, so_ngay = tinh_tien_lai(self.hd.so_tien_vay, self.hd.lai_suat_chot, self.hd.ngay_tinh_lai_cuoi)
+        phi_dv = tinh_phi_quan_ly_goi_y(self.hd.so_tien_vay, tien_lai, so_ngay)
+        so_tien_can_dong = int(tien_lai + phi_dv)
+        han_cu = self.hd.ngay_den_han
+
+        # Sai token SePay -> bị chặn 403
+        bad_auth_resp = client.post(
+            webhook_url,
+            data=json.dumps({
+                'id': 90001,
+                'transferType': 'in',
+                'transferAmount': so_tien_can_dong,
+                'content': f'{self.hd.ma_hop_dong} DONG LAI',
+            }),
+            content_type='application/json',
+            HTTP_AUTHORIZATION='Apikey wrong-token',
         )
+        self.assertEqual(bad_auth_resp.status_code, 403)
+
+        # Chuyển thiếu tiền -> từ chối gạch đơn (400), không tạo phiếu thu
+        underpay_resp = client.post(
+            webhook_url,
+            data=json.dumps({
+                'id': 90002,
+                'transferType': 'in',
+                'transferAmount': max(1000, so_tien_can_dong - 10000),
+                'content': f'{self.hd.ma_hop_dong} DONG LAI',
+            }),
+            content_type='application/json',
+            HTTP_AUTHORIZATION='Apikey sepay-secret-2027',
+        )
+        self.assertEqual(underpay_resp.status_code, 400)
+        self.assertEqual(PhieuThu.objects.filter(hop_dong=self.hd).count(), 0)
+
+        # Ngân hàng bắn biến động số dư hợp lệ (kể cả khi mất dấu gạch ngang trong mã HĐ)
+        ma_hd_khong_gach = self.hd.ma_hop_dong.replace('-', '')
+        ok_resp = client.post(
+            webhook_url,
+            data=json.dumps({
+                'id': 92704,
+                'gateway': 'Vietcombank',
+                'accountNumber': '9944006013',
+                'transferType': 'in',
+                'transferAmount': so_tien_can_dong,
+                'referenceCode': 'MBVCB.3278907687',
+                'content': f'MBVCB.3278907687.{ma_hd_khong_gach} DONGLAI',
+            }),
+            content_type='application/json',
+            HTTP_AUTHORIZATION='Apikey sepay-secret-2027',
+        )
+        self.assertEqual(ok_resp.status_code, 200)
+        ok_data = ok_resp.json()
+        self.assertTrue(ok_data['success'])
+        self.assertEqual(ok_data['action'], 'dong_lai')
+
+        self.hd.refresh_from_db()
+        self.assertEqual(self.hd.ngay_den_han, han_cu + timedelta(days=self.hd.ky_han_chot))
+        self.assertEqual(PhieuThu.objects.filter(hop_dong=self.hd).count(), 1)
+        pt = PhieuThu.objects.get(hop_dong=self.hd)
+        self.assertEqual(pt.phuong_thuc, PhieuThu.PhuongThuc.CHUYEN_KHOAN)
+        self.assertEqual(pt.loai_thu, PhieuThu.LoaiThu.DONG_LAI)
+
+        # Không đẩy tin nhắn rác vào hàng chờ CSKH
+        self.assertFalse(HoiThoai.objects.filter(trang_thai=HoiThoai.TrangThai.CHO_NHAN_VIEN).exists())
+
+        # Trang tra cứu polling nhận diện đã tự gạch đơn thành công
+        post_status = client.get(status_url + '?after_id=0').json()
+        self.assertTrue(post_status['settled'])
+        self.assertEqual(post_status['latest_phieu']['ma_phieu'], pt.ma_phieu)
+
+        # SePay bắn trùng lại cùng id 92704 -> Idempotent (không tạo phiếu thu thứ 2)
+        dup_resp = client.post(
+            webhook_url,
+            data=json.dumps({
+                'id': 92704,
+                'transferType': 'in',
+                'transferAmount': so_tien_can_dong,
+                'content': f'{self.hd.ma_hop_dong} DONG LAI',
+            }),
+            content_type='application/json',
+            HTTP_AUTHORIZATION='Apikey sepay-secret-2027',
+        )
+        self.assertEqual(dup_resp.status_code, 200)
+        self.assertTrue(dup_resp.json()['duplicate'])
+        self.assertEqual(PhieuThu.objects.filter(hop_dong=self.hd).count(), 1)
+
+    @override_settings(SEPAY_WEBHOOK_TOKEN='sepay-secret-2027', DEBUG=False)
+    def test_sepay_webhook_chuoc_do_tu_dong_tat_toan(self):
+        import json
+        from pawn.models import HopDong, PhieuThu
+        from pawn.services import tinh_phi_quan_ly_goi_y, tinh_tien_lai
+
+        client = Client(HTTP_HOST='127.0.0.1:8000')
+        tien_lai, so_ngay = tinh_tien_lai(self.hd.so_tien_vay, self.hd.lai_suat_chot, self.hd.ngay_tinh_lai_cuoi)
+        phi_dv = tinh_phi_quan_ly_goi_y(self.hd.so_tien_vay, tien_lai, so_ngay)
+        tong_chuoc = int(self.hd.so_tien_vay + tien_lai + phi_dv)
+
+        resp = client.post(
+            reverse('support:sepay_webhook'),
+            data=json.dumps({
+                'id': 92705,
+                'gateway': 'Vietcombank',
+                'accountNumber': '9944006013',
+                'transferType': 'in',
+                'transferAmount': tong_chuoc,
+                'referenceCode': 'VCB.99887766',
+                'content': f'{self.hd.ma_hop_dong} CHUOC DO',
+            }),
+            content_type='application/json',
+            HTTP_AUTHORIZATION='Apikey sepay-secret-2027',
+        )
+        self.assertEqual(resp.status_code, 200)
+        data = resp.json()
+        self.assertTrue(data['success'])
+        self.assertEqual(data['action'], 'chuoc_do')
+
+        self.hd.refresh_from_db()
+        self.assertEqual(self.hd.trang_thai, HopDong.TrangThai.DA_CHUOC)
+        for ct in self.hd.chi_tiets.select_related('tai_san').all():
+            self.assertEqual(ct.tai_san.trang_thai, TaiSan.TrangThai.DA_TRA)
+
+        pt = PhieuThu.objects.get(hop_dong=self.hd)
+        self.assertEqual(pt.loai_thu, PhieuThu.LoaiThu.CHUOC_DO)
+        self.assertEqual(int(pt.so_tien), tong_chuoc)

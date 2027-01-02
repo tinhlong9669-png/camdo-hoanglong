@@ -193,19 +193,25 @@
               <div class="mb-1">Chủ tài khoản: <strong>{{ bank_account_name }}</strong></div>
               <div class="mb-1">Số tiền: <strong id="qrLookupAmount" class="text-primary">{{ tong_lai_phi|vnd }} đ</strong></div>
               <div class="mb-2">Nội dung CK: <strong id="qrLookupMemo">{{ hd.ma_hop_dong }} DONG LAI</strong></div>
-              <div class="text-muted">Mở app ngân hàng quét mã để thanh toán chính xác số tiền, sau đó bấm nút xác nhận bên dưới để báo thẳng cho nhân viên trực quầy kiểm tra.</div>
+              <div class="text-muted">Mở app ngân hàng quét mã VietQR để giữ nguyên số tiền &amp; nội dung. Hệ thống tự động nhận biến động số dư qua <strong>SePay Webhook</strong> và gạch đơn tức thì 24/7.</div>
             </div>
           </div>
           <div class="mt-3 pt-3 border-top">
-            <button
-              type="button"
-              id="btnBaoChuyenKhoan"
-              class="btn btn-success w-100 fw-semibold"
-              onclick="baoDaChuyenKhoan()"
-            >
-              <i class="bi bi-check2-circle me-1"></i>Tôi đã chuyển khoản (Báo nhân viên kiểm tra)
-            </button>
-            <div id="baoCkAlert" class="alert py-2 px-3 small mt-2 mb-0 d-none" role="status"></div>
+            <div id="sepayWaitingBox" class="d-flex justify-content-between align-items-center flex-wrap gap-2 bg-white border rounded px-3 py-2">
+              <div class="small text-success fw-semibold d-flex align-items-center">
+                <span class="spinner-grow spinner-grow-sm text-success me-2" role="status" aria-hidden="true"></span>
+                <span>Tự động chờ SePay bắn biến động số dư để gạch đơn...</span>
+              </div>
+              <button
+                type="button"
+                id="btnCheckSepayNow"
+                class="btn btn-outline-primary btn-sm"
+                onclick="checkSepayPaymentStatus(true)"
+              >
+                <i class="bi bi-arrow-repeat me-1"></i>Kiểm tra ngay
+              </button>
+            </div>
+            <div id="sepayStatusAlert" class="alert py-2 px-3 small mt-2 mb-0 d-none" role="status"></div>
           </div>
         </div>
       </div>
@@ -245,6 +251,8 @@ document.addEventListener('keydown', function(e) {
 
 {% if hd and hd.is_active %}
 let currentLookupQrLoai = 'dong_lai';
+const initialLatestPhieuId = {{ phieu_thus.0.id|default:0 }};
+let sepayPollTimer = null;
 
 function switchLookupQr(loai) {
   currentLookupQrLoai = loai;
@@ -253,8 +261,6 @@ function switchLookupQr(loai) {
   const memo = document.getElementById('qrLookupMemo');
   const btnLai = document.getElementById('btnQrLai');
   const btnChuoc = document.getElementById('btnQrChuoc');
-  const btnBao = document.getElementById('btnBaoChuyenKhoan');
-  const alertBox = document.getElementById('baoCkAlert');
   const baseUrl = "{% url 'support:tra_cuu_qr' hd.pk %}";
   img.src = baseUrl + '?loai=' + encodeURIComponent(loai);
   if (loai === 'chuoc_do') {
@@ -268,52 +274,61 @@ function switchLookupQr(loai) {
     btnLai.className = 'btn btn-primary';
     btnChuoc.className = 'btn btn-outline-primary';
   }
-  if (btnBao) {
-    btnBao.disabled = false;
-    btnBao.innerHTML = '<i class="bi bi-check2-circle me-1"></i>Tôi đã chuyển khoản (Báo nhân viên kiểm tra)';
-  }
-  if (alertBox) {
-    alertBox.className = 'alert py-2 px-3 small mt-2 mb-0 d-none';
-  }
 }
 
-async function baoDaChuyenKhoan() {
-  const btn = document.getElementById('btnBaoChuyenKhoan');
-  const alertBox = document.getElementById('baoCkAlert');
-  if (!btn || !alertBox) return;
+async function checkSepayPaymentStatus(manualClick) {
+  const alertBox = document.getElementById('sepayStatusAlert');
+  const waitingBox = document.getElementById('sepayWaitingBox');
+  const btnCheck = document.getElementById('btnCheckSepayNow');
+  if (!alertBox) return;
 
-  btn.disabled = true;
-  btn.innerHTML = '<span class="spinner-border spinner-border-sm me-1"></span>Đang gửi thông báo đến nhân viên...';
-  const csrfInput = document.querySelector('input[name="csrfmiddlewaretoken"]');
-  const csrfToken = csrfInput ? csrfInput.value : '';
+  if (manualClick && btnCheck) {
+    btnCheck.disabled = true;
+  }
 
   try {
-    const resp = await fetch("{% url 'support:tra_cuu_bao_ck' hd.pk %}", {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        'X-CSRFToken': csrfToken,
-      },
-      body: JSON.stringify({ loai: currentLookupQrLoai }),
-    });
+    const url = "{% url 'support:tra_cuu_payment_status' hd.pk %}?after_id=" + encodeURIComponent(initialLatestPhieuId);
+    const resp = await fetch(url, { headers: { 'Accept': 'application/json' } });
     const data = await resp.json();
-    if (resp.ok && data.ok) {
-      btn.innerHTML = '<i class="bi bi-check-all me-1"></i>Đã báo nhân viên kiểm tra';
+    if (resp.ok && data.ok && data.settled && data.latest_phieu) {
+      if (sepayPollTimer) {
+        clearInterval(sepayPollTimer);
+        sepayPollTimer = null;
+      }
+      if (waitingBox) {
+        waitingBox.classList.add('d-none');
+      }
+      const pt = data.latest_phieu;
+      const soTienFmt = Number(pt.so_tien || 0).toLocaleString('vi-VN');
       alertBox.className = 'alert alert-success py-2 px-3 small mt-2 mb-0';
-      alertBox.textContent = data.message;
-    } else {
-      btn.disabled = false;
-      btn.innerHTML = '<i class="bi bi-check2-circle me-1"></i>Tôi đã chuyển khoản (Báo nhân viên kiểm tra)';
-      alertBox.className = 'alert alert-danger py-2 px-3 small mt-2 mb-0';
-      alertBox.textContent = data.error || 'Không thể gửi thông báo, vui lòng thử lại.';
+      alertBox.replaceChildren();
+      const titleEl = document.createElement('strong');
+      titleEl.textContent = 'Đã nhận biến động số dư SePay & tự động gạch đơn thành công!';
+      const detailEl = document.createElement('div');
+      detailEl.textContent =
+        'Mã phiếu thu: ' + pt.ma_phieu + ' (' + pt.loai_thu_display + ' — ' + soTienFmt + ' đ). ' +
+        'Trạng thái HĐ: ' + data.trang_thai_display + ' | Hạn đến: ' + data.ngay_den_han + '.';
+      alertBox.appendChild(titleEl);
+      alertBox.appendChild(detailEl);
+    } else if (manualClick) {
+      alertBox.className = 'alert alert-info py-2 px-3 small mt-2 mb-0';
+      alertBox.textContent = 'Hệ thống chưa ghi nhận giao dịch mới từ SePay. Ngay khi ngân hàng báo có, hợp đồng sẽ tự động được gạch đơn.';
     }
   } catch (err) {
-    btn.disabled = false;
-    btn.innerHTML = '<i class="bi bi-check2-circle me-1"></i>Tôi đã chuyển khoản (Báo nhân viên kiểm tra)';
-    alertBox.className = 'alert alert-danger py-2 px-3 small mt-2 mb-0';
-    alertBox.textContent = 'Lỗi kết nối mạng, vui lòng thử lại.';
+    if (manualClick) {
+      alertBox.className = 'alert alert-warning py-2 px-3 small mt-2 mb-0';
+      alertBox.textContent = 'Tạm thời không kiểm tra được kết nối, hệ thống sẽ tự thử lại sau vài giây.';
+    }
+  } finally {
+    if (manualClick && btnCheck) {
+      btnCheck.disabled = false;
+    }
   }
 }
+
+sepayPollTimer = setInterval(function() {
+  checkSepayPaymentStatus(false);
+}, 4000);
 {% endif %}
 </script>
 </body>

@@ -206,11 +206,12 @@ GEMINI_API_KEY = os.getenv('GEMINI_API_KEY', '')
 GEMINI_MODEL = os.getenv('GEMINI_MODEL', 'gemini-3.5-flash-lite')
 AI_TIMEOUT_SECONDS = 10
 
-# Thông tin tài khoản ngân hàng nhận chuyển khoản (VietQR)
+# Thông tin tài khoản ngân hàng nhận chuyển khoản (VietQR & SePay Webhook)
 SHOP_BANK_BIN = os.getenv('SHOP_BANK_BIN', '970436')  # Vietcombank
 SHOP_BANK_NAME = os.getenv('SHOP_BANK_NAME', 'Vietcombank')
 SHOP_BANK_ACCOUNT = os.getenv('SHOP_BANK_ACCOUNT', '9944006013')
 SHOP_BANK_ACCOUNT_NAME = os.getenv('SHOP_BANK_ACCOUNT_NAME', 'LE HOANG LONG')
+SEPAY_WEBHOOK_TOKEN = os.getenv('SEPAY_WEBHOOK_TOKEN', '').strip()
 
 # Default primary key field type
 # https://docs.djangoproject.com/en/5.2/ref/settings/#default-auto-field

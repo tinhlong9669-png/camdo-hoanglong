@@ -75,7 +75,7 @@ Hệ thống kiểm soát truy cập qua 2 tầng decorator trong [`core/decorat
 | **HĐ-07** | Xem Cảnh báo sắp đến hạn & quá hạn (`/quan-tri/canh-bao-den-han/`) | `302` | ✅ | ✅ |
 | **HĐ-08** | Duyệt & Lập biên bản Thanh lý tài sản (`/hop-dong/<pk>/thanh-ly/`) | `302` | `403` | ✅ |
 | **AI-06..09** | Trực hàng chờ Chat CSKH (`/quan-tri/cskh/`) & Quản lý FAQ (`/quan-tri/faq/`) | `302` | ✅ | ✅ |
-| **BC-02..03** | Báo cáo doanh thu Chart.js (`/quan-tri/bao-cao/`) & Xuất Excel (`.xlsx`) | `302` | `403` | ✅ |
+| **BC-02..03** | Báo cáo doanh thu Chart.js (`/quan-tri/bao-cao/`), Xuất Excel (`.xlsx`) & Xuất PDF (`.pdf`) | `302` | `403` | ✅ |
 | **BC-04** | Sao lưu nóng CSDL SQLite (`/quan-tri/sao-luu/`) | `302` | `403` | ✅ |
 | **TK-03** | Quản lý Nhân viên: Danh sách, Thêm, Sửa vai trò, Khóa/Mở, Reset MK | `302` | `403` | ✅ |
 
@@ -209,6 +209,7 @@ stateDiagram-v2
 - **Endpoint:** `POST /quan-tri/hop-dong/<pk>/dong-lai/` & `GET /quan-tri/hop-dong/<pk>/qr-thanh-toan/`.
 - Khi chọn **Chuyển khoản**, sinh ảnh PNG mã QR theo đúng **chuẩn EMVCo NAPAS247 (VietQR + CRC16-CCITT)** offline 100% (`Vietcombank - BIN 970436`, STK `9944006013`, `LE HOANG LONG`, đóng cứng đúng số tiền cần thu và nội dung `<MA_HD> DONG LAI`).
 - Lập `PhieuThu(loai_thu='DongLai')` mã `PT<YYMMDD>-<5HEX>`, cập nhật `ngay_tinh_lai_cuoi = hôm nay`, cộng thêm `ky_han_chot` vào `ngay_den_han`.
+- **Tự động gạch đơn qua SePay Webhook (`POST /api/sepay/webhook/`):** Khi khách quét VietQR thanh toán từ xa, SePay bắn biến động số dư về hệ thống; máy chủ xác thực `SEPAY_WEBHOOK_TOKEN`, kiểm tra chống trùng `[SEPAY#<id>]`, đối chiếu đủ số tiền và tự động lập `PhieuThu` gia hạn (`DongLai`) hoặc tất toán (`ChuocDo`).
 
 #### Luồng `HĐ-05`: Chuộc Tài sản (Tất toán Hợp đồng)
 - **Endpoint:** `POST /quan-tri/hop-dong/<pk>/chuoc/`.
@@ -242,7 +243,7 @@ stateDiagram-v2
 
 1. **Dashboard Tổng quan (`BC-01` — `/quan-tri/`):** Hiển thị 4 KPI thời gian thực (Hợp đồng đang cầm, Tổng dư nợ gốc, Quá hạn / Sắp đến hạn 3 ngày, Thu hôm nay), cảnh báo hội thoại chờ CSKH và 8 hợp đồng mới nhất.
 2. **Báo cáo Doanh thu (`BC-02` — `/quan-tri/bao-cao/`):** Biểu đồ **Chart.js** theo Ngày (30 ngày) hoặc Tháng (12 tháng), thống kê tách biệt *Tiền lãi cơ bản*, *Phí dịch vụ*, và *Thanh lý*.
-3. **Xuất Báo cáo Excel (`BC-03` — `/quan-tri/bao-cao/excel/`):** Xuất file `.xlsx` gồm 2 sheet `HopDong` và `PhieuThu`.
+3. **Xuất Báo cáo Excel & PDF (`BC-03` — `/quan-tri/bao-cao/excel/` & `/quan-tri/bao-cao/pdf/`):** Xuất file `.xlsx` gồm 2 sheet `HopDong`, `PhieuThu` và xuất bảng báo cáo doanh thu định dạng `.pdf` tiếng Việt.
 4. **Sao lưu CSDL (`BC-04` — `/quan-tri/sao-luu/`):** Tải trực tiếp file bản sao `.sqlite3`.
 
 ---
